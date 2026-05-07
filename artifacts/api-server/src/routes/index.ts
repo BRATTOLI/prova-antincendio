@@ -1,0 +1,40 @@
+import { Router, type IRouter } from "express";
+import healthRouter from "./health";
+import authRouter from "./auth";
+import clientiRouter from "./clienti";
+import presidiRouter from "./presidi";
+import schedeRouter from "./schede";
+import interventiRouter from "./interventi";
+import dashboardRouter from "./dashboard";
+import dittaRouter from "./ditta";
+import tecniciRouter from "./tecnici";
+import fotoRouter from "./foto";
+import importRouter from "./import";
+import giroTecnicoRouter from "./giro-tecnico";
+import ricambiRouter from "./ricambi";
+import preventiviRouter from "./preventivi";
+import backupRouter from "./backup";
+import biRouter from "./bi";
+import adminResetRouter from "./admin-reset";
+
+const router: IRouter = Router();
+
+router.use(healthRouter);
+router.use(authRouter);
+router.use(clientiRouter);
+router.use(presidiRouter);
+router.use(schedeRouter);
+router.use(interventiRouter);
+router.use(dashboardRouter);
+router.use(dittaRouter);
+router.use(tecniciRouter);
+router.use(fotoRouter);
+router.use(importRouter);
+router.use(giroTecnicoRouter);
+router.use(ricambiRouter);
+router.use(preventiviRouter);
+router.use(backupRouter);
+router.use(biRouter);
+router.use(adminResetRouter);
+
+export default router;

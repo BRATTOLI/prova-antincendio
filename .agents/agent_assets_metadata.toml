@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "dm-UCnlRBe5qACT8CUD_Q"
+uri = "file://attached_assets/fireguard-backup-2026-05-03.json"
+type = "unspecified"
+title = "Backup FireGuard - 03/05/2026 (clienti, presidi, schede, interventi)"
+
+[[outputs]]
+id = "NaD096vSdpRHiP3hoEWyA"
+uri = "file://attached_assets/export-completo.json"
+type = "unspecified"
+title = "Export completo database FireGuard"

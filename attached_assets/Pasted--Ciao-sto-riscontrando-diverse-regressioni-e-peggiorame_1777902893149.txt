@@ -1,0 +1,13 @@
+"Ciao, sto riscontrando diverse regressioni e peggioramenti sulla pagina della scheda di manutenzione estintori. Confrontando la versione attuale (es. Condominio Rosa dei Venti) con una versione precedente funzionante e graficamente migliore (es. Via Crocifisso 133), ci sono 4 problemi da risolvere. Esegui ESATTAMENTE queste correzioni senza rompere le logiche di salvataggio:
+
+1. Numero identificativo della scheda (N°):
+Nell'intestazione, subito sotto il titolo 'SCHEDA DI MANUTENZIONE ESTINTORI' e la norma di riferimento, hai inavvertitamente rimosso il numero progressivo del documento (che prima appariva ad esempio come 'N° 41'). Devi reinserire la variabile/tag HTML che stampa l'ID univoco della scheda in quella esatta posizione.
+
+2. Errore nella colonna 'N' (progressivo righe tabella):
+Modificando le colonne della tabella (es. aggiungendo 'KgTot' e togliendo 'Cod.') hai sballato il ciclo di rendering dei dati. Ora nella colonna 'N' (che dovrebbe avere solo i numeri 1, 2, 3...) finiscono valori estranei come la lettera 'E' o il testo 'ROSA DEI VENTI'. Devi riallineare il mapping dell'array di dati nei <td>: la colonna 'N' deve contenere ESCLUSIVAMENTE un contatore numerico (index + 1).
+
+3. Il testo delle 'Note' non viene stampato nel PDF:
+Se compilo o modifico a mano il testo dentro il campo 'Note' sulla pagina web, quelle modifiche non compaiono nel PDF generato. Questo accade perché l'HTML interno non si aggiorna con il 'value' digitato a schermo. Prima di eseguire la funzione di stampa PDF, devi scrivere una funzione JavaScript che seleziona tutti gli input/textarea modificati nella pagina e imposta il loro attributo HTML con il valore attualmente digitato. Il generatore PDF deve catturare il DOM aggiornato.
+
+4. Ripristino Grafica (CSS e Intestazione):
+La grafica dell'intestazione attuale è troppo dispersiva. Vai nella 'History' del codice e recupera la struttura HTML e le classi CSS dell'intestazione della vecchia scheda 'Via Crocifisso 133'. Voglio ripristinare esattamente quell'impostazione visiva compatta e professionale (stessi margini, bordi e allineamenti per azienda e committente), applicandola alla pagina attuale."

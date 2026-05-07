@@ -1,0 +1,911 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.2.0
+  description: FireGuard Manager V2 API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: auth
+  - name: clienti
+  - name: presidi
+  - name: schede
+  - name: interventi
+  - name: dashboard
+  - name: ditta
+  - name: tecnici
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthUser" }
+        "401":
+          description: Bad creds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthUser" }
+        "401":
+          description: NA
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardStats" }
+
+  /clienti:
+    get:
+      operationId: listClienti
+      tags: [clienti]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Cliente" }
+    post:
+      operationId: createCliente
+      tags: [clienti]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateClienteBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cliente" }
+
+  /clienti/{id}:
+    get:
+      operationId: getCliente
+      tags: [clienti]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cliente" }
+        "404":
+          description: NF
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      operationId: updateCliente
+      tags: [clienti]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateClienteBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cliente" }
+        "404":
+          description: NF
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    delete:
+      operationId: deleteCliente
+      tags: [clienti]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+
+  /clienti/{id}/presidi:
+    get:
+      operationId: listPresidiByCliente
+      tags: [presidi]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Presidio" }
+
+  /clienti/{id}/schede:
+    get:
+      operationId: listSchedeByCliente
+      tags: [schede]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: List of schede with interventi
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SchedaConInterventi" }
+
+  /presidi:
+    get:
+      operationId: listPresidi
+      tags: [presidi]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Presidio" }
+    post:
+      operationId: createPresidio
+      tags: [presidi]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePresidioBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Presidio" }
+
+  /presidi/{id}:
+    get:
+      operationId: getPresidio
+      tags: [presidi]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Presidio" }
+        "404":
+          description: NF
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      operationId: updatePresidio
+      tags: [presidi]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePresidioBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Presidio" }
+    delete:
+      operationId: deletePresidio
+      tags: [presidi]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+
+  /presidi/{id}/storico:
+    get:
+      operationId: getPresidioStorico
+      tags: [presidi]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Storico interventi su questo presidio
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InterventoConScheda" }
+
+  /schede:
+    get:
+      operationId: listSchede
+      tags: [schede]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SchedaManutenzione" }
+    post:
+      operationId: createScheda
+      tags: [schede]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSchedaBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SchedaConInterventi" }
+
+  /schede/{id}:
+    get:
+      operationId: getScheda
+      tags: [schede]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SchedaConInterventi" }
+        "404":
+          description: NF
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    delete:
+      operationId: deleteScheda
+      tags: [schede]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+
+  /interventi:
+    get:
+      operationId: listInterventi
+      tags: [interventi]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InterventoConScheda" }
+
+  /ditta:
+    get:
+      operationId: getDitta
+      tags: [ditta]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ditta" }
+    put:
+      operationId: updateDitta
+      tags: [ditta]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDittaBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ditta" }
+
+  /tecnici:
+    get:
+      operationId: listTecnici
+      tags: [tecnici]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Tecnico" }
+    post:
+      operationId: createTecnico
+      tags: [tecnici]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTecnicoBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tecnico" }
+
+  /tecnici/{id}:
+    delete:
+      operationId: deleteTecnico
+      tags: [tecnici]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status: { type: string }
+      required: [status]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+
+    LoginBody:
+      type: object
+      properties:
+        email: { type: string }
+        password: { type: string }
+      required: [email, password]
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        nome: { type: string }
+        ruolo: { type: string }
+      required: [id, email, nome, ruolo]
+
+    DashboardStats:
+      type: object
+      properties:
+        totaleClienti: { type: integer }
+        totalePresidi: { type: integer }
+        totaleSchede: { type: integer }
+        presidiScaduti: { type: integer }
+        presidiInScadenza30: { type: integer }
+        presidiInScadenza90: { type: integer }
+        presidiInScadenza365: { type: integer }
+        estintoriFuoriVita: { type: integer }
+        estintoriUltimoAnno: { type: integer }
+        clientiCpiInScadenza: { type: integer }
+        ultimeSchede:
+          type: array
+          items: { $ref: "#/components/schemas/SchedaManutenzione" }
+        presidiPerTipo:
+          type: array
+          items: { $ref: "#/components/schemas/PresidioTipoCount" }
+      required:
+        - totaleClienti
+        - totalePresidi
+        - totaleSchede
+        - presidiScaduti
+        - presidiInScadenza30
+        - presidiInScadenza90
+        - presidiInScadenza365
+        - estintoriFuoriVita
+        - estintoriUltimoAnno
+        - clientiCpiInScadenza
+        - ultimeSchede
+        - presidiPerTipo
+
+    PresidioTipoCount:
+      type: object
+      properties:
+        tipo: { type: string }
+        count: { type: integer }
+      required: [tipo, count]
+
+    Cliente:
+      type: object
+      properties:
+        id: { type: string }
+        ragioneSociale: { type: string }
+        indirizzo: { type: string }
+        cap: { type: string }
+        paese: { type: string }
+        referente: { type: string }
+        telefono: { type: string }
+        email: { type: string }
+        piva: { type: string }
+        cciaa: { type: string }
+        cpiNumero: { type: string }
+        cpiScadenza: { type: ["string", "null"] }
+        contrattoNumero: { type: string }
+        contrattoScadenza: { type: ["string", "null"] }
+        tipo: { type: string }
+        stato: { type: string }
+        note: { type: string }
+        numeroPresidi: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+      required:
+        - id
+        - ragioneSociale
+        - indirizzo
+        - cap
+        - paese
+        - referente
+        - telefono
+        - email
+        - piva
+        - cciaa
+        - cpiNumero
+        - contrattoNumero
+        - tipo
+        - stato
+        - note
+        - numeroPresidi
+        - createdAt
+        - updatedAt
+
+    CreateClienteBody:
+      type: object
+      properties:
+        id: { type: ["string", "null"] }
+        ragioneSociale: { type: string }
+        indirizzo: { type: string }
+        cap: { type: string }
+        paese: { type: string }
+        referente: { type: string }
+        telefono: { type: string }
+        email: { type: string }
+        piva: { type: string }
+        cciaa: { type: string }
+        cpiNumero: { type: string }
+        cpiScadenza: { type: ["string", "null"] }
+        contrattoNumero: { type: string }
+        contrattoScadenza: { type: ["string", "null"] }
+        tipo: { type: string }
+        stato: { type: string }
+        note: { type: string }
+      required: [ragioneSociale]
+
+    UpdateClienteBody:
+      type: object
+      properties:
+        ragioneSociale: { type: string }
+        indirizzo: { type: string }
+        cap: { type: string }
+        paese: { type: string }
+        referente: { type: string }
+        telefono: { type: string }
+        email: { type: string }
+        piva: { type: string }
+        cciaa: { type: string }
+        cpiNumero: { type: string }
+        cpiScadenza: { type: ["string", "null"] }
+        contrattoNumero: { type: string }
+        contrattoScadenza: { type: ["string", "null"] }
+        tipo: { type: string }
+        stato: { type: string }
+        note: { type: string }
+
+    DettagliRei:
+      type: object
+      properties:
+        tipoRei: { type: string }
+        ante: { type: string }
+        marcaCe: { type: string }
+        chiudiporta: { type: string }
+        dinamometroLibera: { type: string }
+        dinamometroPressione: { type: string }
+        viteria: { type: string }
+        cerniere: { type: string }
+        ossidazione: { type: string }
+        verniciatura: { type: string }
+        guarnizioniTermoespandenti: { type: string }
+        guarnizioniBattuta: { type: string }
+        coordinatoreChiusura: { type: string }
+        giocoPortaTelaio: { type: string }
+        integritaMeccanica: { type: string }
+        rientroScrocchi: { type: string }
+        manutenzioneEseguita: { type: string }
+        barraAltezza: { type: string }
+        barraLunghezza: { type: string }
+
+    DettagliUes:
+      type: object
+      properties:
+        dispositivo: { type: string }
+        tipoUes: { type: string }
+        ante: { type: string }
+        marcaCe: { type: string }
+        dinamometroLibera: { type: string }
+        dinamometroPressione: { type: string }
+        viteria: { type: string }
+        cerniere: { type: string }
+        ossidazione: { type: string }
+        verniciatura: { type: string }
+        integritaMeccanica: { type: string }
+        rientroScrocchi: { type: string }
+        manutenzioneEseguita: { type: string }
+        barraAltezza: { type: string }
+        barraLunghezza: { type: string }
+
+    Presidio:
+      type: object
+      properties:
+        id: { type: integer }
+        codice: { type: string }
+        tipo: { type: string }
+        clienteId: { type: string }
+        clienteNome: { type: ["string", "null"] }
+        ubicazione: { type: string }
+        matricola: { type: string }
+        costruttore: { type: string }
+        annoProduzione: { type: ["integer", "null"] }
+        annoVitaFine: { type: ["integer", "null"] }
+        annoRevisione: { type: ["integer", "null"] }
+        annoCollaudo: { type: ["integer", "null"] }
+        ultimaVerifica: { type: ["string", "null"] }
+        prossimaScadenza: { type: ["string", "null"] }
+        esito: { type: string }
+        omologazione: { type: string }
+        note: { type: string }
+        agenteEstinguente: { type: string }
+        pesoKg: { type: string }
+        pesoTotaleKg: { type: string }
+        dettagliRei:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliRei" }
+            - { type: "null" }
+        dettagliUes:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliUes" }
+            - { type: "null" }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+      required:
+        - id
+        - codice
+        - tipo
+        - clienteId
+        - ubicazione
+        - matricola
+        - costruttore
+        - esito
+        - omologazione
+        - note
+        - agenteEstinguente
+        - pesoKg
+        - pesoTotaleKg
+        - createdAt
+        - updatedAt
+
+    CreatePresidioBody:
+      type: object
+      properties:
+        codice: { type: string }
+        tipo: { type: string }
+        clienteId: { type: string }
+        ubicazione: { type: string }
+        matricola: { type: string }
+        costruttore: { type: string }
+        annoProduzione: { type: ["integer", "null"] }
+        annoVitaFine: { type: ["integer", "null"] }
+        annoRevisione: { type: ["integer", "null"] }
+        annoCollaudo: { type: ["integer", "null"] }
+        ultimaVerifica: { type: ["string", "null"] }
+        prossimaScadenza: { type: ["string", "null"] }
+        esito: { type: string }
+        omologazione: { type: string }
+        note: { type: string }
+        agenteEstinguente: { type: string }
+        pesoKg: { type: string }
+        pesoTotaleKg: { type: string }
+        dettagliRei:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliRei" }
+            - { type: "null" }
+        dettagliUes:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliUes" }
+            - { type: "null" }
+      required: [codice, tipo, clienteId]
+
+    UpdatePresidioBody:
+      type: object
+      properties:
+        codice: { type: string }
+        tipo: { type: string }
+        ubicazione: { type: string }
+        matricola: { type: string }
+        costruttore: { type: string }
+        annoProduzione: { type: ["integer", "null"] }
+        annoVitaFine: { type: ["integer", "null"] }
+        annoRevisione: { type: ["integer", "null"] }
+        annoCollaudo: { type: ["integer", "null"] }
+        ultimaVerifica: { type: ["string", "null"] }
+        prossimaScadenza: { type: ["string", "null"] }
+        esito: { type: string }
+        omologazione: { type: string }
+        note: { type: string }
+        agenteEstinguente: { type: string }
+        pesoKg: { type: string }
+        pesoTotaleKg: { type: string }
+        dettagliRei:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliRei" }
+            - { type: "null" }
+        dettagliUes:
+          oneOf:
+            - { $ref: "#/components/schemas/DettagliUes" }
+            - { type: "null" }
+
+    SchedaManutenzione:
+      type: object
+      properties:
+        id: { type: integer }
+        clienteId: { type: string }
+        clienteNome: { type: ["string", "null"] }
+        data: { type: string }
+        tecnico: { type: string }
+        tipoScheda: { type: string }
+        operazione: { type: string }
+        norma: { type: string }
+        noteScheda: { type: string }
+        testoDichiarazione: { type: string }
+        testoNotaBene: { type: string }
+        firmataDal: { type: string }
+        firmaClienteBase64: { type: string }
+        firmaClienteData: { type: ["string", "null"] }
+        numeroInterventi: { type: integer }
+        createdAt: { type: string }
+      required:
+        - id
+        - clienteId
+        - data
+        - tecnico
+        - tipoScheda
+        - operazione
+        - norma
+        - noteScheda
+        - testoDichiarazione
+        - testoNotaBene
+        - firmataDal
+        - firmaClienteBase64
+        - numeroInterventi
+        - createdAt
+
+    InterventoSnap:
+      type: object
+      properties:
+        id: { type: integer }
+        schedaId: { type: integer }
+        presidioId: { type: ["integer", "null"] }
+        numeroProgressivo: { type: integer }
+        esito: { type: string }
+        note: { type: string }
+        prossimaScadenza: { type: ["string", "null"] }
+        presidioCodiceSnap: { type: string }
+        presidioTipoSnap: { type: string }
+        ubicazioneSnap: { type: string }
+        matricolaSnap: { type: string }
+        costruttoreSnap: { type: string }
+        annoProduzioneSnap: { type: ["integer", "null"] }
+        agenteSnap: { type: string }
+        pesoSnap: { type: string }
+        pesoTotaleSnap: { type: string }
+        revEffettuataSnap: { type: string }
+        revProssimaSnap: { type: string }
+        collaudoEffettuatoSnap: { type: string }
+        vitaSnap: { type: string }
+        createdAt: { type: string }
+      required:
+        - id
+        - schedaId
+        - numeroProgressivo
+        - esito
+        - note
+        - presidioCodiceSnap
+        - presidioTipoSnap
+        - ubicazioneSnap
+        - matricolaSnap
+        - costruttoreSnap
+        - agenteSnap
+        - pesoSnap
+        - pesoTotaleSnap
+        - revEffettuataSnap
+        - revProssimaSnap
+        - collaudoEffettuatoSnap
+        - vitaSnap
+        - createdAt
+
+    SchedaConInterventi:
+      type: object
+      properties:
+        scheda: { $ref: "#/components/schemas/SchedaManutenzione" }
+        interventi:
+          type: array
+          items: { $ref: "#/components/schemas/InterventoSnap" }
+      required: [scheda, interventi]
+
+    InterventoConScheda:
+      type: object
+      properties:
+        intervento: { $ref: "#/components/schemas/InterventoSnap" }
+        scheda: { $ref: "#/components/schemas/SchedaManutenzione" }
+      required: [intervento, scheda]
+
+    InterventoInput:
+      type: object
+      properties:
+        presidioId: { type: ["integer", "null"] }
+        esito: { type: string }
+        note: { type: string }
+        prossimaScadenza: { type: ["string", "null"] }
+      required: [presidioId, esito]
+
+    CreateSchedaBody:
+      type: object
+      properties:
+        clienteId: { type: string }
+        data: { type: string }
+        tecnico: { type: string }
+        tipoScheda: { type: string }
+        operazione: { type: string }
+        norma: { type: string }
+        noteScheda: { type: string }
+        testoDichiarazione: { type: string }
+        testoNotaBene: { type: string }
+        firmataDal: { type: string }
+        interventi:
+          type: array
+          items: { $ref: "#/components/schemas/InterventoInput" }
+      required: [clienteId, data, interventi]
+
+    Ditta:
+      type: object
+      properties:
+        id: { type: integer }
+        ragioneSociale: { type: string }
+        softwareNome: { type: string }
+        indirizzo: { type: string }
+        citta: { type: string }
+        telefono: { type: string }
+        cellulare: { type: string }
+        email: { type: string }
+        web: { type: string }
+        piva: { type: string }
+        cciaa: { type: string }
+        dm37: { type: string }
+        certificazioni: { type: string }
+        logoUrl: { type: string }
+        timbroBase64: { type: string }
+        updatedAt: { type: string }
+      required:
+        - id
+        - ragioneSociale
+        - softwareNome
+        - indirizzo
+        - citta
+        - telefono
+        - cellulare
+        - email
+        - web
+        - piva
+        - cciaa
+        - dm37
+        - certificazioni
+        - logoUrl
+        - timbroBase64
+        - updatedAt
+
+    UpdateDittaBody:
+      type: object
+      properties:
+        ragioneSociale: { type: string }
+        softwareNome: { type: string }
+        indirizzo: { type: string }
+        citta: { type: string }
+        telefono: { type: string }
+        cellulare: { type: string }
+        email: { type: string }
+        web: { type: string }
+        piva: { type: string }
+        cciaa: { type: string }
+        dm37: { type: string }
+        certificazioni: { type: string }
+        logoUrl: { type: string }
+        timbroBase64: { type: string }
+
+    Tecnico:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        qualifica: { type: string }
+        abilitazioneDm37: { type: string }
+        attivo: { type: boolean }
+        createdAt: { type: string }
+      required: [id, nome, qualifica, abilitazioneDm37, attivo, createdAt]
+
+    CreateTecnicoBody:
+      type: object
+      properties:
+        nome: { type: string }
+        qualifica: { type: string }
+        abilitazioneDm37: { type: string }
+        attivo: { type: boolean }
+      required: [nome]

@@ -1,0 +1,27 @@
+"Il lavoro sulla grafica è ottimo. Ora passiamo alla fase finale per rendere il software imbattibile. Voglio che implementi i seguenti moduli tecnici professionali, lavorando per step:
+
+1. FIRMA DIGITALE DEL CLIENTE (Touch Pad)
+Integra la libreria signature_pad. Alla fine di ogni rapporto di intervento, deve apparire un riquadro per la firma del cliente direttamente su tablet. La firma deve essere salvata nel database (formato base64 o immagine) e apparire automaticamente nel PDF finale insieme al mio TIMBRO e alla mia FIRMA.
+
+2. UPLOAD FOTO E RAPPORTO ANOMALIE
+Il tecnico deve poter scattare foto ai presidi danneggiati. Queste foto devono essere allegate all'intervento e comparire nel PDF sotto una sezione dedicata chiamata 'Documentazione Fotografica Anomalie'.
+
+3. GEOLOCALIZZAZIONE GPS
+Per ogni intervento salvato, il sistema deve acquisire automaticamente le coordinate GPS del tecnico al momento della firma. Questo dato deve essere archiviato come prova legale dell'avvenuta manutenzione in loco.
+
+4. STAMPA ETICHETTE DYMO 4XL
+Crea un layout di stampa dedicato (CSS print) per le etichette 104 x 159 mm. Ogni etichetta deve contenere il logo, i dati del presidio, la data dell'ultimo controllo e il QR Code univoco del presidio.
+
+5. ALERT SYSTEM E PREVENTIVATORE
+Crea un pannello che elenca tutti i presidi 'Non Conformi'. Il sistema deve permettermi di generare con un click un elenco dei ricambi necessari (es. manichette, cartelli, estinguenti) per inviare i preventivi di riparazione.
+
+6. MOTORE SCADENZE D.M. 01/09/2021
+Il database deve calcolare le scadenze in automatico: Controllo semestrale sempre, Revisione (36/60/72 mesi a seconda dell'estinguente) e Collaudo (6/10/12 anni). Il calendario deve colorarsi in rosso per i clienti che hanno anche solo un presidio fuori norma.
+
+7. INVIO AUTOMATICO PEC/MAIL
+Appena l'intervento viene chiuso e firmato, il sistema deve inviare in automatico il PDF del rapporto all'indirizzo email del cliente salvato in anagrafica.
+
+8. MODALITÀ OFFLINE (PWA)
+Trasforma l'app in una Progressive Web App. Deve funzionare nei sotterranei senza internet e sincronizzare i dati con PostgreSQL appena il tecnico torna in superficie.
+
+Conferma di aver compreso tutti i punti e inizia l'implementazione partendo dalla Firma Digitale e dalle Foto, che sono le priorità per i tecnici sul campo!"

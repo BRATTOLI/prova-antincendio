@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/fireguard-v2/"
+title = "FireGuard Manager V2"
+version = "1.0.0"
+id = "artifacts/fireguard-v2"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/fireguard-v2/" ]
+localPort = 20353
+
+[services.development]
+run = "pnpm --filter @workspace/fireguard-v2 run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fireguard-v2", "run", "build" ]
+publicDir = "artifacts/fireguard-v2/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20353"
+BASE_PATH = "/fireguard-v2/"

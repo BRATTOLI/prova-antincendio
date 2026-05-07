@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>FireGuard Manager 3E — 3E di Brattoli Pasquale</title>
+
+<!-- Librerie esterne -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<!-- Configurazione Firebase (MODIFICA QUESTO FILE con le tue credenziali) -->
+<script src="firebase-config.js"></script>
+
+<!-- Foglio di stile estratto -->
+<link rel="stylesheet" href="style.css">
+
+<!-- Script applicazione (QR generator + Firebase Auth + stub funzioni) -->
+<script src="script.js"></script>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     LOGIN OVERLAY — visibile finché non autenticato
+     Nessuna query Firestore parte prima del login.
+     ═══════════════════════════════════════════════ -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <div style="font-size:36px;margin-bottom:8px">🔥</div>
+    <h2>FireGuard 3E</h2>
+    <div class="login-brand">3E di Brattoli Pasquale — Gestione Presidi Antincendio</div>
+    <input type="email" id="login-email" placeholder="Email" autocomplete="username"
+           onkeydown="if(event.key==='Enter') eseguiLogin()">
+    <input type="password" id="login-password" placeholder="Password" autocomplete="current-password"
+           onkeydown="if(event.key==='Enter') eseguiLogin()">
+    <button class="login-btn" onclick="eseguiLogin()">🔒 Accedi</button>
+    <div id="loginError"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     HEADER
+     ═══════════════════════════════════════════════ -->
+<div class="hdr">
+  <div class="logo">
+    <div class="logo-fire">🔥</div>
+    <div>
+      <div class="logo-t" id="logo-nome-sw">FireGuard 3E</div>
+      <div class="logo-s" id="hdr-sottotitolo">3E di Brattoli Pasquale — Via Spagna 18/20 Z.A. — 70032 BITONTO (BA)</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <span class="bdg" style="background:#FDECEA;color:#7B1C1C;border-color:#f5c6cb">D.M. 1/9/2021</span>
+    <span class="bdg" style="background:#EAF3DE;color:#2d6a12;border-color:#c0dd97">UNI 9994-1:2024</span>
+    <span class="bdg" style="background:#e6f0fa;color:#0c3060;border-color:#b5d4f4">QR Code</span>
+
+    <!-- Ricerca globale -->
+    <div style="position:relative;display:inline-block">
+      <input id="cerca-globale" type="text" placeholder="🔍 Cerca cliente, presidio, matricola..."
+             autocomplete="off"
+             style="padding:6px 12px;font-size:12px;border:1.5px solid #b5d4f4;border-radius:20px;width:260px;outline:none;background:#f8faff;color:#0c3060;transition:all 0.2s"
+             oninput="cercaGlobale(this.value)"
+             onkeydown="if(event.key==='Escape'){chiudiRicerca();this.value=''}"
+             onfocus="this.style.borderColor='#1A4F8A';this.style.width='300px'"
+             onblur="this.style.borderColor='#b5d4f4';this.style.width='260px'">
+      <div id="risultati-ricerca" style="display:none;position:absolute;top:36px;right:0;width:420px;max-height:480px;overflow-y:auto;background:#fff;border:1.5px solid #b5d4f4;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.18);z-index:9999"></div>
+    </div>
+
+    <button class="btn sm" style="background:#C0392B;color:#fff;border-color:#C0392B;font-size:10px;padding:4px 10px"
+            onclick="eseguiLogout()" title="Esci dall'account">🔒 Disconnetti</button>
+    <span id="data-oggi" style="font-size:11px;color:var(--gray);font-weight:600"></span>
+    <span id="cloud-status" style="font-size:11px;font-weight:700;padding:5px 10px;border-radius:6px;background:#FFF3CD;color:#856404;border:1px solid #ffc107;transition:.4s">☁️ In attesa...</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     NAVIGAZIONE
+     ═══════════════════════════════════════════════ -->
+<div class="nav">
+  <button class="nb active" onclick="S('dashboard')">🏠 Dashboard</button>
+  <button class="nb" onclick="S('clienti')">👥 Clienti</button>
+  <button class="nb" onclick="S('presidi')">🧯 Presidi</button>
+  <button class="nb" onclick="S('schede')">📋 Schede tecniche</button>
+  <button class="nb" onclick="S('import')">📥 Import Excel</button>
+  <button class="nb" onclick="S('registro')">📒 Registro interventi</button>
+  <button class="nb" onclick="S('scadenze')">⏰ Scadenze</button>
+  <button class="nb" onclick="S('qrcode')">📱 QR Code</button>
+  <button class="nb" onclick="S('schede-blank')">📄 Schede bianche</button>
+  <button class="nb" onclick="S('rapporti')">📊 Rapporti</button>
+  <button class="nb" onclick="S('manuale')">📖 Manuale</button>
+  <button class="nb" onclick="S('ditta')">⚙️ La mia ditta</button>
+  <button class="nb" onclick="S('targhette')" style="color:#CC0000;font-weight:800">🏷 Targhette</button>
+</div>
+
+<div class="content">
+
+<!-- ═══ DASHBOARD ═══ -->
+<div id="dashboard" class="sec active">
+  <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+    <button class="btn grn" style="font-size:12px;padding:8px 16px;font-weight:700" onclick="scaricaFileSoftware()">⬇️ Scarica HTML aggiornato</button>
+    <button id="btn-undo-dash" class="btn" style="font-size:12px;padding:8px 16px;background:#FFF3CD;color:#856404;border-color:#ffc107;font-weight:700" onclick="apriModalSnapshot()">↺ Indietro</button>
+    <button class="btn" style="font-size:12px;padding:8px 16px;background:#e6f0fa;color:#0c3060;border-color:#b5d4f4" onclick="salvaSnapshot('Snapshot manuale');notifica('📸 Snapshot salvato!')">📸 Salva snapshot ora</button>
+    <button class="btn" style="font-size:12px;padding:8px 16px;background:#e8f5e9;color:#1b5e20;border-color:#a5d6a7;font-weight:700" onclick="apriModalBackup()">📦 Backup cloud</button>
+    <button class="btn" style="font-size:12px;padding:8px 16px;background:#f3e5f5;color:#4a148c;border-color:#ce93d8" onclick="eseguiBackupManuale()">💾 Salva backup ora</button>
+    <button class="btn" style="font-size:12px;padding:8px 16px;background:#e3f2fd;color:#0d47a1;border-color:#90caf9;font-weight:700" onclick="apriModalEmail()">📧 Notifiche email</button>
+  </div>
+
+  <!-- Alert dinamici — popolati da buildDashboard() dopo il login -->
+  <div id="alerts-dash">
+    <div class="alert-dash blu">
+      <div class="alert-icon">⏳</div>
+      <div class="alert-body">
+        <div class="alert-title">Caricamento dati in corso...</div>
+        <div class="alert-sub">Gli alert si aggiornano dopo il login con i dati reali da Firestore.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI — popolati da buildDashboard() -->
+  <div class="kpi-g" id="kpi-dash">
+    <div class="kpi blu"><div class="kpi-l">Clienti gestiti</div><div class="kpi-v" style="color:#1A4F8A" id="kpi-clienti">—</div><div class="kpi-s">contratti attivi</div></div>
+    <div class="kpi"><div class="kpi-l">Presidi totali</div><div class="kpi-v" id="kpi-presidi">—</div><div class="kpi-s">tutte le tipologie</div></div>
+    <div class="kpi grn"><div class="kpi-l">Conformi</div><div class="kpi-v" style="color:#1E7E34" id="kpi-conformi">—</div><div class="kpi-s"></div></div>
+    <div class="kpi amb"><div class="kpi-l">In scadenza 30gg</div><div class="kpi-v" style="color:#8B5E00" id="kpi-scad30">—</div><div class="kpi-s">intervento urgente</div></div>
+    <div class="kpi red"><div class="kpi-l">Scaduti</div><div class="kpi-v" style="color:#C0392B" id="kpi-scaduti">—</div><div class="kpi-s">azione immediata</div></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="card">
+      <div class="ch"><span class="ct">🚨 Scadenze urgenti</span><button class="btn sm" onclick="S('scadenze')">Vedi tutte</button></div>
+      <!-- Popolato da buildDashboard() -->
+      <div id="dash-scad"></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📋 Ultimi interventi registrati</span><button class="btn sm" onclick="S('registro')">Registro</button></div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Data</th><th>Cliente</th><th>Presidio</th><th>Tipo oper.</th><th>Esito</th></tr></thead>
+          <!-- Popolato da buildDashboard() -->
+          <tbody id="dash-reg"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ch"><span class="ct">🧯 Tutti i presidi — stato campanella scadenza</span><button class="btn sm" onclick="S('presidi')">Vedi tutti</button></div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Codice</th><th>Cliente</th><th>Ubicazione</th><th>Tipo</th><th>Matricola</th><th>Scadenza mann.</th><th>Revisione</th><th>Collaudo</th><th>Stato</th><th>⏰</th></tr></thead>
+        <!-- Popolato da buildDashboard() -->
+        <tbody id="dash-est"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pianificazione manutenzioni mensili -->
+  <div class="card">
+    <div class="ch">
+      <span class="ct">📅 Pianificazione Manutenzioni Mensili</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="mesi-anno-sel" style="padding:5px 8px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;font-weight:700" onchange="renderGrigliaMesi()">
+          <option value="2025">2025</option>
+          <option value="2026" selected>2026</option>
+          <option value="2027">2027</option>
+          <option value="2028">2028</option>
+        </select>
+        <button class="btn sm" onclick="renderGrigliaMesi()" title="Aggiorna">🔄</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">
+      Clicca su un mese per vedere i presidi in scadenza e stampare la lista di lavoro per i tuoi tecnici.
+    </div>
+    <!-- Griglia mesi — popolata da renderGrigliaMesi() dopo il login -->
+    <div id="mesi-grid-dash" class="mesi-grid"></div>
+  </div>
+</div>
+
+<!-- ═══ MODAL MANUTENZIONI MENSILI ═══ -->
+<div class="mo" id="mMesi" style="align-items:flex-start;padding:16px;overflow-y:auto">
+  <div style="background:#fff;border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.35);width:96%;max-width:780px;margin:auto;display:flex;flex-direction:column;max-height:92vh">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:2px solid #eee;flex-shrink:0">
+      <span id="mMesi-titolo" style="font-size:15px;font-weight:800">📅 Manutenzioni mensili</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn grn no-print" style="font-size:12px" onclick="stampaMesiElenco()">🖨️ Stampa elenco</button>
+        <button onclick="closeM('mMesi')" style="background:#f5f5f5;border:none;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer" class="no-print">✕</button>
+      </div>
+    </div>
+    <!-- Popolato da apriModaleMese() -->
+    <div id="mMesi-body" style="padding:20px;overflow-y:auto;flex:1"></div>
+    <div style="padding:12px 20px;border-top:1px solid #eee;display:flex;justify-content:flex-end" class="no-print">
+      <button class="btn" onclick="closeM('mMesi')">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Area stampa nascosta -->
+<div id="printMesiArea"></div>
+
+<!-- ═══ CLIENTI ═══ -->
+<div id="clienti" class="sec">
+  <div class="card">
+    <div class="ch">
+      <span class="ct">👥 Anagrafica clienti</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn pr" onclick="apriModificaCliente(null)">+ Nuovo cliente</button>
+        <button class="btn blu" onclick="S('import')">📥 Import da Excel</button>
+      </div>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Codice</th><th>Ragione sociale</th><th>Indirizzo</th><th>Referente</th><th>Tel.</th><th>CPI scadenza</th><th>Presidi</th><th>Stato</th><th>QR Registro</th><th>Storico</th><th>Azioni</th></tr></thead>
+        <!-- Popolato da renderClienti() dopo il login -->
+        <tbody id="tbl-clienti"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PRESIDI ═══ -->
+<div id="presidi" class="sec">
+  <div class="sdiv">Filtra per tipo di presidio</div>
+  <div class="pcg" id="pc-presidi">
+    <div class="pc sel" style="background:#FDECEA" onclick="filtroTipoPresidi('EST')"><div class="pc-ic">🧯</div><div class="pc-nm" style="color:#7B1C1C">Estintore</div><div class="pc-nr" style="color:#7B1C1C">UNI 9994-1:2024</div></div>
+    <div class="pc" style="background:#FFF3CD" onclick="filtroTipoPresidi('REI')"><div class="pc-ic">🚪</div><div class="pc-nm" style="color:#664D00">Porta REI</div><div class="pc-nr" style="color:#664D00">UNI EN 1634</div></div>
+    <div class="pc" style="background:#E8F5E9" onclick="filtroTipoPresidi('UES')"><div class="pc-ic">🚨</div><div class="pc-nm" style="color:#1B5E20">Uscita Sicurezza</div><div class="pc-nr" style="color:#1B5E20">UNI EN 179/1125</div></div>
+    <div class="pc" style="background:#D5E8F4" onclick="filtroTipoPresidi('IDR')"><div class="pc-ic">🚿</div><div class="pc-nm" style="color:#0C3060">Idrante</div><div class="pc-nr" style="color:#0C3060">UNI 10779</div></div>
+    <div class="pc" style="background:#E1F5EE" onclick="filtroTipoPresidi('NSP')"><div class="pc-ic">🌀</div><div class="pc-nm" style="color:#085041">Naspo DN25</div><div class="pc-nr" style="color:#085041">UNI EN 671-1</div></div>
+    <div class="pc" style="background:#EEEDFE" onclick="filtroTipoPresidi('MAN')"><div class="pc-ic">🔌</div><div class="pc-nm" style="color:#3C3489">Manichetta</div><div class="pc-nr" style="color:#3C3489">UNI EN 14540</div></div>
+    <div class="pc" style="background:#FDECEA" onclick="filtroTipoPresidi('GDP')"><div class="pc-ic">⚙️</div><div class="pc-nm" style="color:#501313">Gruppo press.</div><div class="pc-nr" style="color:#501313">UNI EN 12845</div></div>
+    <div class="pc" style="background:#E1F5EE" onclick="filtroTipoPresidi('SPK')"><div class="pc-ic">💧</div><div class="pc-nm" style="color:#04342C">Sprinkler</div><div class="pc-nr" style="color:#04342C">UNI EN 12845</div></div>
+    <div class="pc" style="background:#FFF3CD" onclick="filtroTipoPresidi('EM')"><div class="pc-ic">💡</div><div class="pc-nm" style="color:#412402">Luce emerg.</div><div class="pc-nr" style="color:#412402">UNI EN 50172</div></div>
+    <div class="pc" style="background:#FDECEA" onclick="filtroTipoPresidi('PUL')"><div class="pc-ic">🔴</div><div class="pc-nm" style="color:#501313">Pulsante em.</div><div class="pc-nr" style="color:#501313">UNI EN 54-11</div></div>
+    <div class="pc" style="background:#EEEDFE" onclick="filtroTipoPresidi('RIV')"><div class="pc-ic">💨</div><div class="pc-nm" style="color:#26215C">Riv. fumo</div><div class="pc-nr" style="color:#26215C">UNI EN 54-7</div></div>
+    <div class="pc" style="background:#EAF3DE" onclick="filtroTipoPresidi('RCA')"><div class="pc-ic">🌡️</div><div class="pc-nm" style="color:#173404">Riv. calore</div><div class="pc-nr" style="color:#173404">UNI EN 54-5</div></div>
+    <div class="pc" style="background:#D5E8F4" onclick="filtroTipoPresidi('CEN')"><div class="pc-ic">🖥️</div><div class="pc-nm" style="color:#0C3060">Centrale AI</div><div class="pc-nr" style="color:#0C3060">UNI EN 54-2</div></div>
+    <div class="pc" style="background:#FAECE7" onclick="filtroTipoPresidi('EFC')"><div class="pc-ic">🌬️</div><div class="pc-nm" style="color:#4A1B0C">Evacuatore</div><div class="pc-nr" style="color:#4A1B0C">UNI 9494-1</div></div>
+    <div class="pc" style="background:#EAF3DE" onclick="filtroTipoPresidi('SEG')"><div class="pc-ic">🔰</div><div class="pc-nm" style="color:#173404">Segnaletica</div><div class="pc-nr" style="color:#173404">ISO 7010</div></div>
+    <div class="pc" style="background:#F0F0F0" onclick="filtroTipoPresidi('LIB')"><div class="pc-ic">📋</div><div class="pc-nm" style="color:#222">Libero</div><div class="pc-nr" style="color:#222">Personalizzabile</div></div>
+  </div>
+  <div class="card">
+    <div class="ch">
+      <span class="ct" id="pres-title">🧯 Estintore</span>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="pres-search" placeholder="Cerca codice, cliente, matricola..." style="padding:7px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;min-width:200px">
+        <button class="btn pr" onclick="apriNuovoPresidio()">+ Nuovo presidio</button>
+      </div>
+    </div>
+    <div id="pres-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <div class="tw">
+      <table>
+        <thead><tr id="pres-thead-row"><th>Codice</th><th>Tipo</th><th>Cliente</th><th>Ubicazione</th><th>Matricola</th><th>Anno prod.</th><th>Ult. verifica</th><th>Prox. scad.</th><th>Revisione</th><th>Collaudo</th><th>Fine vita</th><th>⏰ Vita</th><th>⏰ Scad.</th><th>Stato</th><th>QR</th><th>Scheda</th><th>📋</th><th>🏷</th><th>🗑️</th></tr></thead>
+        <!-- Popolato da renderPresidi() dopo il login -->
+        <tbody id="tbl-presidi"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SCHEDE TECNICHE ═══ -->
+<div id="schede" class="sec">
+  <div class="alert-dash blu"><div class="alert-icon">📋</div><div class="alert-body"><div class="alert-title">Seleziona il tipo di presidio per aprire la scheda tecnica compilabile</div><div class="alert-sub">Ogni scheda ha campi, norme e cadenze specifiche. I dati vengono salvati nel registro digitale.</div></div></div>
+  <div class="pcg" id="pc-schede">
+    <div class="pc" style="background:#FDECEA" onclick="apriScheda('EST')"><div class="pc-ic">🧯</div><div class="pc-nm" style="color:#7B1C1C">Estintore</div><div class="pc-nr" style="color:#7B1C1C">UNI 9994-1:2024</div></div>
+    <div class="pc" style="background:#FFF3CD" onclick="apriScheda('REI')"><div class="pc-ic">🚪</div><div class="pc-nm" style="color:#664D00">Porta REI</div><div class="pc-nr" style="color:#664D00">UNI EN 1634</div></div>
+    <div class="pc" style="background:#E8F5E9" onclick="apriScheda('UES')"><div class="pc-ic">🚨</div><div class="pc-nm" style="color:#1B5E20">Uscita Sicurezza</div><div class="pc-nr" style="color:#1B5E20">UNI EN 179/1125</div></div>
+    <div class="pc" style="background:#D5E8F4" onclick="apriScheda('IDR')"><div class="pc-ic">🚿</div><div class="pc-nm" style="color:#0C3060">Idrante</div><div class="pc-nr" style="color:#0C3060">UNI 10779</div></div>
+    <div class="pc" style="background:#E1F5EE" onclick="apriScheda('NSP')"><div class="pc-ic">🌀</div><div class="pc-nm" style="color:#085041">Naspo DN25</div><div class="pc-nr" style="color:#085041">UNI EN 671-1</div></div>
+    <div class="pc" style="background:#EEEDFE" onclick="apriScheda('MAN')"><div class="pc-ic">🔌</div><div class="pc-nm" style="color:#3C3489">Manichetta</div><div class="pc-nr" style="color:#3C3489">UNI EN 14540</div></div>
+    <div class="pc" style="background:#FDECEA" onclick="apriScheda('GDP')"><div class="pc-ic">⚙️</div><div class="pc-nm" style="color:#501313">Gruppo press.</div><div class="pc-nr" style="color:#501313">UNI EN 12845</div></div>
+    <div class="pc" style="background:#E1F5EE" onclick="apriScheda('SPK')"><div class="pc-ic">💧</div><div class="pc-nm" style="color:#04342C">Sprinkler</div><div class="pc-nr" style="color:#04342C">UNI EN 12845</div></div>
+    <div class="pc" style="background:#FFF3CD" onclick="apriScheda('EM')"><div class="pc-ic">💡</div><div class="pc-nm" style="color:#412402">Luce emerg.</div><div class="pc-nr" style="color:#412402">UNI EN 50172</div></div>
+    <div class="pc" style="background:#FDECEA" onclick="apriScheda('PUL')"><div class="pc-ic">🔴</div><div class="pc-nm" style="color:#501313">Pulsante em.</div><div class="pc-nr" style="color:#501313">UNI EN 54-11</div></div>
+    <div class="pc" style="background:#EEEDFE" onclick="apriScheda('RIV')"><div class="pc-ic">💨</div><div class="pc-nm" style="color:#26215C">Riv. fumo</div><div class="pc-nr" style="color:#26215C">UNI EN 54-7</div></div>
+    <div class="pc" style="background:#EAF3DE" onclick="apriScheda('RCA')"><div class="pc-ic">🌡️</div><div class="pc-nm" style="color:#173404">Riv. calore</div><div class="pc-nr" style="color:#173404">UNI EN 54-5</div></div>
+    <div class="pc" style="background:#D5E8F4" onclick="apriScheda('CEN')"><div class="pc-ic">🖥️</div><div class="pc-nm" style="color:#0C3060">Centrale AI</div><div class="pc-nr" style="color:#0C3060">UNI EN 54-2</div></div>
+    <div class="pc" style="background:#FAECE7" onclick="apriScheda('EFC')"><div class="pc-ic">🌬️</div><div class="pc-nm" style="color:#4A1B0C">Evacuatore</div><div class="pc-nr" style="color:#4A1B0C">UNI 9494-1</div></div>
+    <div class="pc" style="background:#EAF3DE" onclick="apriScheda('SEG')"><div class="pc-ic">🔰</div><div class="pc-nm" style="color:#173404">Segnaletica</div><div class="pc-nr" style="color:#173404">ISO 7010</div></div>
+    <div class="pc" style="background:#F0F0F0" onclick="apriScheda('LIB')"><div class="pc-ic">📋</div><div class="pc-nm" style="color:#222">Libero</div><div class="pc-nr" style="color:#222">Personalizzabile</div></div>
+  </div>
+  <!-- Scheda tecnica del presidio selezionato — popolata da apriScheda() / apriSchedaPresidio() -->
+  <div id="scheda-cont"></div>
+</div>
+
+<!-- ═══ IMPORT EXCEL ═══ -->
+<div id="import" class="sec">
+  <div class="alert-dash blu"><div class="alert-icon">📥</div><div class="alert-body"><div class="alert-title">Import dati da Excel — seleziona prima il tipo di presidio, poi carica il file</div><div class="alert-sub">Seleziona il tipo di presidio che stai importando. Il sistema userà la scheda corretta con i campi giusti.</div></div></div>
+  <div class="card" id="import-step1">
+    <div class="ch"><span class="ct">📋 Step 1 — Seleziona il tipo di presidio da importare</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;padding:4px 0 10px 0">
+      <div class="pc" style="background:#FDECEA;cursor:pointer" onclick="selezionaTipoImport('EST')" id="import-tipo-EST"><div class="pc-ic">🧯</div><div class="pc-nm" style="color:#7B1C1C">Estintori</div><div class="pc-nr" style="color:#7B1C1C">UNI 9994-1:2024</div></div>
+      <div class="pc" style="background:#FFF3CD;cursor:pointer" onclick="selezionaTipoImport('REI')" id="import-tipo-REI"><div class="pc-ic">🚪</div><div class="pc-nm" style="color:#664D00">Porte REI</div><div class="pc-nr" style="color:#664D00">UNI EN 1634</div></div>
+      <div class="pc" style="background:#E8F5E9;cursor:pointer" onclick="selezionaTipoImport('UES')" id="import-tipo-UES"><div class="pc-ic">🚨</div><div class="pc-nm" style="color:#1B5E20">Uscite Sicurezza</div><div class="pc-nr" style="color:#1B5E20">UNI EN 179/1125</div></div>
+      <div class="pc" style="background:#D5E8F4;cursor:pointer" onclick="selezionaTipoImport('IDR')" id="import-tipo-IDR"><div class="pc-ic">🚿</div><div class="pc-nm" style="color:#0C3060">Idranti</div><div class="pc-nr" style="color:#0C3060">UNI 10779</div></div>
+      <div class="pc" style="background:#E1F5EE;cursor:pointer" onclick="selezionaTipoImport('NSP')" id="import-tipo-NSP"><div class="pc-ic">🌀</div><div class="pc-nm" style="color:#085041">Naspi DN25</div><div class="pc-nr" style="color:#085041">UNI EN 671-1</div></div>
+      <div class="pc" style="background:#FFF3CD;cursor:pointer" onclick="selezionaTipoImport('EM')" id="import-tipo-EM"><div class="pc-ic">💡</div><div class="pc-nm" style="color:#412402">Luci emerg.</div><div class="pc-nr" style="color:#412402">UNI EN 50172</div></div>
+      <div class="pc" style="background:#EEEDFE;cursor:pointer" onclick="selezionaTipoImport('RIV')" id="import-tipo-RIV"><div class="pc-ic">💨</div><div class="pc-nm" style="color:#26215C">Riv. fumo</div><div class="pc-nr" style="color:#26215C">UNI EN 54-7</div></div>
+      <div class="pc" style="background:#F0F0F0;cursor:pointer" onclick="selezionaTipoImport('LIB')" id="import-tipo-LIB"><div class="pc-ic">📋</div><div class="pc-nm" style="color:#222">Altro/Libero</div><div class="pc-nr" style="color:#222">Generico</div></div>
+    </div>
+    <div id="import-tipo-selezionato" style="display:none;background:#e8f5e9;border:1.5px solid #a5d6a7;border-radius:8px;padding:10px 14px;font-size:13px;color:#1b5e20;font-weight:700;margin-top:4px">
+      ✅ Tipo selezionato: <span id="import-tipo-label"></span> — ora carica il file Excel
+    </div>
+  </div>
+  <div class="card" id="import-step2" style="display:none">
+    <div class="ch"><span class="ct">📥 Step 2 — Carica il file Excel</span><button class="btn sm" onclick="resetTipoImport()" style="font-size:11px">← Cambia tipo</button></div>
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-xl').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+      <div class="drop-icon">📊</div>
+      <div class="drop-t" id="drop-t-txt">Trascina qui il file Excel</div>
+      <div class="drop-s">oppure clicca per selezionare un file .xlsx o .xls o .csv</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text3)">Formati supportati: .xlsx .xls .csv</div>
+    </div>
+    <input type="file" id="file-xl" accept=".xlsx,.xls,.csv" style="display:none" onchange="loadExcel(this)">
+  </div>
+  <div id="xl-preview" style="display:none">
+    <div class="card">
+      <div class="ch">
+        <span class="ct">👁️ Anteprima dati — pronto per l'importazione</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span id="xl-count" style="font-size:12px;color:var(--green);font-weight:700"></span>
+          <button class="btn sm" onclick="resetImport()">🔄 Cambia file</button>
+        </div>
+      </div>
+      <div id="xl-cliente-info" style="font-size:12px;color:var(--blue);font-weight:600;margin-bottom:10px;padding:6px 10px;background:var(--lblue);border-radius:6px;display:none"></div>
+      <div class="sdiv">Colonne rilevate nel file</div>
+      <div id="xl-mapping" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px"></div>
+      <div class="sdiv">Anteprima dati (prime 10 righe)</div>
+      <div class="preview-wrap"><table><thead id="xl-thead"></thead><tbody id="xl-tbody"></tbody></table></div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn grn xl" style="max-width:360px" onclick="importaExcel()">✅ Importa tutti i dati nel software</button>
+        <button class="btn sm" onclick="resetImport()">🔄 Carica altro file</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ch">
+      <span class="ct">📋 Dati importati — ultimo caricamento</span>
+      <button class="btn sm pr" onclick="cancellaImport()">🗑️ Cancella tutto</button>
+    </div>
+    <!-- Popolato da JS dopo l'ultimo import -->
+    <div id="import-storico-cont">
+      <div class="alert-dash grn">
+        <div class="alert-icon">ℹ️</div>
+        <div class="alert-body">
+          <div class="alert-title">Nessun import effettuato in questa sessione</div>
+          <div class="alert-sub">I dati importati verranno visualizzati qui.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ REGISTRO INTERVENTI ═══ -->
+<div id="registro" class="sec">
+  <div class="card" style="border-top:4px solid var(--red)">
+    <div class="ch">
+      <span class="ct">🔧 Manutenzione semestrale — seleziona cliente e compila tutti i presidi</span>
+      <button class="btn pr" onclick="openM('mInt')">+ Registra singolo intervento</button>
+    </div>
+    <div class="alert-dash blu" style="margin-bottom:14px">
+      <div class="alert-icon">💡</div>
+      <div class="alert-body">
+        <div class="alert-title">Seleziona il cliente per vedere tutti i suoi presidi — compila le manutenzioni — stampa il verbale Word</div>
+        <div class="alert-sub">Il verbale viene lasciato sul posto. Lo storico viene conservato e leggibile dal QR Code del cliente.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr;gap:12px;margin-bottom:14px;align-items:end">
+      <div class="fgg">
+        <label>👥 Cliente *</label>
+        <!-- Popolato da aggiornaSelectClienti() dopo il login -->
+        <select id="man-sem-cli" onchange="caricaPresidiManutenzione()" style="padding:8px 10px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-weight:700;color:var(--blue)">
+          <option value="">— Seleziona cliente —</option>
+        </select>
+      </div>
+      <div class="fgg">
+        <label>🔥 Tipo presidio</label>
+        <select id="man-sem-tipo-pres" onchange="cambiaTipoPresidioManutenzione()" style="padding:8px 10px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-weight:700;color:#C0392B">
+          <option value="EST">🧯 Estintori</option>
+          <option value="REI">🚪 Porte REI</option>
+          <option value="UES">🚨 Uscite Sicurezza</option>
+          <option value="IDR">🚿 Idranti</option>
+          <option value="NSP">🌀 Naspi</option>
+          <option value="EM">💡 Luci emergenza</option>
+          <option value="RIV">💨 Rivelatori fumo</option>
+        </select>
+      </div>
+      <div class="fgg">
+        <label>📅 Data intervento *</label>
+        <input type="date" id="man-sem-data" style="padding:8px 10px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;width:100%" onchange="aggiornaTutteLeDate(this.value)">
+      </div>
+      <div class="fgg">
+        <label>⚙️ Tipo operazione</label>
+        <select id="man-sem-tipo" style="padding:8px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;background:#fff">
+          <option value="Controllo periodico" selected>Controllo periodico (semestrale)</option>
+          <option value="Controllo periodico att.4.5">Controllo periodico att.4.5 — Estintori (semestrale)</option>
+          <option value="Sorveglianza att.4.4">Sorveglianza att.4.4</option>
+          <option value="Revisione programmata att.4.6">Revisione programmata att.4.6</option>
+          <option value="Collaudo bombola att.4.7">Collaudo bombola att.4.7</option>
+          <option value="Manutenzione straordinaria att.4.8">Manutenzione straordinaria att.4.8</option>
+          <option value="Controllo periodico Porte REI">Controllo periodico Porte REI (UNI EN 1634)</option>
+          <option value="Controllo periodico Uscite Sicurezza">Controllo periodico Uscite Sicurezza (UNI EN 179/1125)</option>
+          <option disabled>─── Idranti / Naspi (UNI EN 671) ───</option>
+          <option value="Sorveglianza mensile IDR/NSP">Sorveglianza mensile IDR/NSP</option>
+          <option value="Controllo periodico IDR/NSP">Controllo periodico IDR/NSP semestrale</option>
+          <option value="Collaudo idrostatico IDR/NSP">Collaudo idrostatico IDR/NSP ogni 5 anni</option>
+          <option value="Manutenzione straordinaria IDR/NSP">Manutenzione straordinaria / Fine vita IDR/NSP</option>
+        </select>
+      </div>
+      <div class="fgg">
+        <label>👷 Tecnico esecutore</label>
+        <input type="text" id="man-sem-tec" style="padding:8px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;width:100%" placeholder="Nome tecnico">
+      </div>
+    </div>
+    <div class="fgg" style="margin-bottom:14px">
+      <label>📝 Note generali scheda</label>
+      <textarea id="man-sem-note" rows="2" style="padding:8px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;width:100%;resize:vertical" placeholder="Note generali da riportare in calce alla scheda di manutenzione..."></textarea>
+    </div>
+    <div id="man-sem-cont" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div style="font-size:13px;font-weight:700;color:var(--text)">
+          📋 Presidi di <span id="man-sem-nome-cli" style="color:var(--red)"></span>
+          — <span id="man-sem-count" style="color:var(--blue)"></span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn sm grn" onclick="setEsitoTutti('ok')">✅ Tutti CONFORMI</button>
+          <button class="btn sm amb" onclick="setEsitoTutti('anomalia')">⚠️ Tutti ANOMALIA</button>
+          <span style="display:flex;align-items:center;gap:4px;background:#f0f7ff;border:1.5px solid #b5d4f4;border-radius:8px;padding:4px 8px">
+            <span style="font-size:11px;font-weight:600;color:#0c3060">Kg:</span>
+            <input type="number" id="bulk-kg" placeholder="es. 6" min="0" step="0.5" style="width:52px;padding:3px 5px;font-size:11px;border:1px solid #b5d4f4;border-radius:5px;text-align:center">
+            <span style="font-size:11px;font-weight:600;color:#0c3060">KgTot:</span>
+            <input type="number" id="bulk-kgtot" placeholder="es. 9.5" min="0" step="0.5" style="width:58px;padding:3px 5px;font-size:11px;border:1px solid #b5d4f4;border-radius:5px;text-align:center">
+            <button class="btn sm blu" onclick="applicaKgATutti()" style="padding:3px 10px;font-size:11px">Applica a tutti ▶</button>
+          </span>
+        </div>
+      </div>
+      <div id="man-sem-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <div class="tw" style="overflow-x:auto">
+        <table id="tbl-man-sem" style="font-size:11px;min-width:1400px;table-layout:fixed;width:100%">
+          <thead>
+            <tr style="background:#f8f8f8">
+              <th style="width:26px"><input type="checkbox" id="chk-all-pres" onchange="toggleTuttiPres(this)" title="Seleziona/deseleziona tutti"></th>
+              <th style="width:32px">N°</th>
+              <th style="width:130px">Ubicazione</th>
+              <th style="width:72px">Tipo agente</th>
+              <th style="width:38px">Kg</th>
+              <th style="width:44px">Kg tot.</th>
+              <th style="width:76px">Costruttore</th>
+              <th style="width:60px">Anno</th>
+              <th style="width:76px">Matricola</th>
+              <th style="width:110px">Tipo att.</th>
+              <th style="width:110px">Man. eseguita</th>
+              <th style="width:96px">Prox. mann.</th>
+              <th style="width:76px">Rev. eff.</th>
+              <th style="width:76px">Pross. Rev.</th>
+              <th style="width:76px">Collaudo</th>
+              <th style="width:76px">Fine vita</th>
+              <th style="width:38px">⏰</th>
+              <th style="width:130px">Esito</th>
+              <th style="width:160px">Anomalie / Note</th>
+            </tr>
+          </thead>
+          <!-- Popolato da caricaPresidiManutenzione() -->
+          <tbody id="tbl-man-sem-body"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center">
+        <button class="btn" style="font-size:13px;padding:10px 18px;background:#1A4F8A;color:#fff;border-color:#1A4F8A" onclick="avviaStampa('anteprima')">👁️ Anteprima</button>
+        <button class="btn grn" style="font-size:13px;padding:10px 18px" onclick="avviaStampa('word')">📄 Word — da lasciare sul posto</button>
+        <button class="btn" style="font-size:13px;padding:10px 18px;background:#C0392B;color:#fff;border-color:#C0392B" onclick="avviaStampa('pdf')">📑 PDF — per allegare alla fattura</button>
+        <span style="font-size:11px;color:var(--text2)">💾 Il salvataggio avviene automaticamente alla stampa</span>
+      </div>
+    </div>
+    <div id="man-sem-vuoto" style="text-align:center;padding:32px;color:var(--text3);font-size:13px">
+      Seleziona un cliente per visualizzare i suoi presidi e compilare la manutenzione.
+    </div>
+  </div>
+  <!-- Registro completo di tutti gli interventi -->
+  <div class="card">
+    <div class="ch">
+      <span class="ct">📋 Registro completo interventi</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="reg-fil-cli" style="padding:6px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px" onchange="renderRegistro()">
+          <option value="">Tutti i clienti</option>
+        </select>
+        <select id="reg-fil-esito" style="padding:6px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px" onchange="renderRegistro()">
+          <option value="">Tutti gli esiti</option>
+          <option value="ok">✅ Conforme</option>
+          <option value="anomalia">⚠️ Anomalia</option>
+          <option value="nc">❌ Non conforme</option>
+        </select>
+      </div>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>N°</th><th>Data</th><th>Cliente</th><th>Presidio</th><th>Tipo</th><th>Operazione</th><th>Norma</th><th>Tecnico</th><th>Esito</th><th>Note</th><th>Prox. scad.</th></tr></thead>
+        <!-- Popolato da renderRegistro() -->
+        <tbody id="tbl-registro"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SCADENZE ═══ -->
+<div id="scadenze" class="sec">
+  <div class="card">
+    <div class="ch">
+      <span class="ct">⏰ Scadenzario completo — tutti i presidi e clienti</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select style="padding:6px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px" onchange="filtraScad(this.value)">
+          <option value="all">Tutte le scadenze</option>
+          <option value="exp">Solo scaduti</option>
+          <option value="30">Entro 30 giorni</option>
+          <option value="90">Entro 90 giorni</option>
+        </select>
+      </div>
+    </div>
+    <!-- Popolato da renderPresidi() / buildDashboard() -->
+    <div id="scad-list"></div>
+  </div>
+</div>
+
+<!-- ═══ QR CODE ═══ -->
+<div id="qrcode" class="sec">
+  <div class="alert-dash grn"><div class="alert-icon">📱</div><div class="alert-body"><div class="alert-title">QR Code univoco per ogni presidio e ogni cliente</div><div class="alert-sub">Scansionabile da VVF, cliente e organi di controllo. Contiene lo storico degli ultimi interventi.</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="card">
+      <div class="ch"><span class="ct">📱 QR Code cliente</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Il cliente, i VVF o i Vigili del Fuoco scansionano e vedono tutte le schede semestrali effettuate sull'impianto.</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <!-- Popolato da aggiornaSelectClienti() dopo il login -->
+        <select id="sel-qr-cli" style="flex:1;padding:7px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px" onchange="updQRCli()">
+          <option value="">— Seleziona cliente —</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <div class="qr-box" style="min-width:150px">
+          <img id="qrc-cli" width="140" height="140" style="display:block;margin:0 auto" src="" alt="">
+          <div class="qr-lbl" id="qlbl-cli">—</div>
+          <div style="font-size:10px;color:var(--text3)">Registro cliente</div>
+          <button class="btn sm grn" style="margin-top:8px;width:100%" onclick="scaricaQR('qrc-cli','registro-cliente')">⬇️ Scarica PNG</button>
+        </div>
+        <div style="flex:1">
+          <div class="sdiv">Ultimi interventi</div>
+          <!-- Popolato da updQRCli() -->
+          <div id="qr-cli-storico"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📱 QR Code presidio singolo</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Ogni presidio ha il suo QR univoco — da attaccare fisicamente al presidio con un'etichetta.</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input id="inp-qr-pres" type="text" placeholder="Codice presidio (es. EST-002)" style="flex:1;padding:7px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px" oninput="updQRPres()">
+        <button class="btn sm pr" onclick="openM('mQR')">Apri QR</button>
+      </div>
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <div class="qr-box" style="min-width:150px">
+          <img id="qrc-pres" width="140" height="140" style="display:block;margin:0 auto" src="" alt="">
+          <div class="qr-lbl" id="qlbl-pres">—</div>
+          <div style="font-size:10px;color:var(--text3)">Storico presidio</div>
+          <button class="btn sm grn" style="margin-top:8px;width:100%" onclick="scaricaQR('qrc-pres','presidio-qr')">⬇️ Scarica PNG</button>
+        </div>
+        <div style="flex:1">
+          <div class="sdiv">Storico manutenzioni</div>
+          <!-- Popolato da updQRPres() -->
+          <div id="qr-pres-storico"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SCHEDE BIANCHE ═══ -->
+<div id="schede-blank" class="sec">
+  <div class="alert-dash amb"><div class="alert-icon">📄</div><div class="alert-body"><div class="alert-title">Schede bianche da stampare — acquisizione nuovo cliente sul campo</div><div class="alert-sub">Scarica singolarmente o il pacchetto completo. Portale con te durante il sopralluogo iniziale.</div></div></div>
+  <div class="card">
+    <div class="ch"><span class="ct">📄 Scarica schede per tipo di presidio</span></div>
+    <div class="pcg" id="pc-blank">
+      <div class="pc" style="background:#FDECEA" onclick="scaricaScheda('EST')"><div class="pc-ic">🧯</div><div class="pc-nm" style="color:#7B1C1C">Estintore</div><div class="pc-nr" style="color:#7B1C1C">UNI 9994-1:2024</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#C0392B;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#FFF3CD" onclick="scaricaScheda('REI')"><div class="pc-ic">🚪</div><div class="pc-nm" style="color:#664D00">Porta REI</div><div class="pc-nr" style="color:#664D00">UNI EN 1634</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#8B5E00;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#E8F5E9" onclick="scaricaScheda('UES')"><div class="pc-ic">🚨</div><div class="pc-nm" style="color:#1B5E20">Uscita Sicurezza</div><div class="pc-nr" style="color:#1B5E20">UNI EN 179/1125</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#006400;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#D5E8F4" onclick="scaricaScheda('IDR')"><div class="pc-ic">🚿</div><div class="pc-nm" style="color:#0C3060">Idrante</div><div class="pc-nr" style="color:#0C3060">UNI 10779</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#1A4F8A;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#E1F5EE" onclick="scaricaScheda('NSP')"><div class="pc-ic">🌀</div><div class="pc-nm" style="color:#085041">Naspo DN25</div><div class="pc-nr" style="color:#085041">UNI EN 671-1</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#085041;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#FFF3CD" onclick="scaricaScheda('EM')"><div class="pc-ic">💡</div><div class="pc-nm" style="color:#412402">Luce emerg.</div><div class="pc-nr" style="color:#412402">UNI EN 50172</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#E65100;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#EEEDFE" onclick="scaricaScheda('RIV')"><div class="pc-ic">💨</div><div class="pc-nm" style="color:#26215C">Riv. fumo</div><div class="pc-nr" style="color:#26215C">UNI EN 54-7</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#26215C;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+      <div class="pc" style="background:#F0F0F0" onclick="scaricaScheda('LIB')"><div class="pc-ic">📋</div><div class="pc-nm" style="color:#222">Libera</div><div class="pc-nr" style="color:#222">Personalizzabile</div><div style="margin-top:6px;font-size:10px;font-weight:700;background:#555;color:#fff;padding:3px 8px;border-radius:20px;cursor:pointer">⬇️ Scarica</div></div>
+    </div>
+    <button class="btn blu xl" style="max-width:360px;margin-top:10px" onclick="scaricaSchedePacchetto()">📦 Scarica pacchetto completo (tutte le schede)</button>
+  </div>
+</div>
+
+<!-- ═══ RAPPORTI ═══ -->
+<div id="rapporti" class="sec">
+  <div class="alert-dash blu"><div class="alert-icon">📊</div><div class="alert-body"><div class="alert-title">Genera documenti Word professionali</div><div class="alert-sub">Intestazione della tua ditta già inclusa. Pronti da firmare e consegnare.</div></div></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+    <div class="card">
+      <div class="ch"><span class="ct">📝 Verbale intervento</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Elenco presidi con date, matricola, esito. Da lasciare al cliente dopo ogni visita.</p>
+      <select id="rap-cli-verbale" style="width:100%;padding:7px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;margin-bottom:8px">
+        <option value="">Tutti i clienti</option>
+      </select>
+      <button class="btn grn" style="width:100%" onclick="esportaWord('verbale', document.getElementById('rap-cli-verbale').value)">⬇️ Genera Word</button>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📝 Registro manutenzioni</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Tutti gli interventi dell'anno, filtrabile per cliente. Richiesto dal D.M. 1/9/2021 art.5.</p>
+      <select id="rap-cli-registro" style="width:100%;padding:7px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;margin-bottom:8px">
+        <option value="">Tutti i clienti</option>
+      </select>
+      <button class="btn grn" style="width:100%" onclick="esportaWord('registro', document.getElementById('rap-cli-registro').value)">⬇️ Genera Word</button>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📝 Scadenzario presidi</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Calendario scadenze con campanella stato, per ogni cliente o tutti.</p>
+      <select id="rap-cli-scad" style="width:100%;padding:7px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;margin-bottom:8px">
+        <option value="">Tutti i clienti</option>
+      </select>
+      <button class="btn grn" style="width:100%" onclick="esportaWord('scadenzario', document.getElementById('rap-cli-scad').value)">⬇️ Genera Word</button>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📝 Comunicazione anomalie</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Lettera formale per presidi con anomalie o scaduti, pronta da firmare.</p>
+      <select id="rap-cli-anomalie" style="width:100%;padding:7px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;margin-bottom:8px">
+        <option value="">Tutti i clienti</option>
+      </select>
+      <button class="btn grn" style="width:100%" onclick="esportaWord('anomalie', document.getElementById('rap-cli-anomalie').value)">⬇️ Genera Word</button>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📝 Anagrafica clienti</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Elenco completo con tutti i dati e il numero presidi.</p>
+      <button class="btn grn" style="width:100%" onclick="esportaWord('anagrafica','')">⬇️ Genera Word</button>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">📑 Report annuale cliente</span></div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Report completo di tutti gli interventi dell'anno per un singolo cliente.</p>
+      <select id="rap-cli-annual" style="width:100%;padding:7px;font-size:12px;border:1.5px solid var(--border);border-radius:8px;margin-bottom:8px">
+        <option value="">Seleziona cliente</option>
+      </select>
+      <button class="btn grn" style="width:100%" onclick="generaReportAnnuale(document.getElementById('rap-cli-annual').value)">⬇️ Genera PDF</button>
+    </div>
+  </div>
+  <div class="alert-dash grn" style="margin-top:12px">
+    <div class="alert-icon">💡</div>
+    <div class="alert-body">
+      <div class="alert-title">Tutti i documenti Word si aprono direttamente in Microsoft Word, LibreOffice o Google Docs.</div>
+      <div class="alert-sub">L'intestazione con i dati della tua ditta è già inclusa automaticamente.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MANUALE ═══ -->
+<div id="manuale" class="sec">
+  <div class="alert-dash blu"><div class="alert-icon">📖</div><div class="alert-body"><div class="alert-title">Manuale d'uso — FireGuard Manager 3E</div><div class="alert-sub">Guida completa a tutte le funzionalità del software.</div></div></div>
+  <div style="max-width:780px">
+    <div class="man-sec">
+      <div class="man-h2">🏠 Dashboard — il colpo d'occhio generale</div>
+      <div class="man-step"><div class="man-num">1</div><div><strong>5 riquadri KPI</strong> — clienti totali, presidi totali, conformi, in scadenza entro 30 gg, scaduti</div></div>
+      <div class="man-step"><div class="man-num">2</div><div><strong>Alert rossi</strong> — presidi già scaduti, intervento urgente richiesto</div></div>
+      <div class="man-step"><div class="man-num">3</div><div><strong>Alert arancioni</strong> — presidi in scadenza entro 12 mesi</div></div>
+      <div class="man-step"><div class="man-num">4</div><div><strong>Tabella scadenze rapide</strong> — i 6 presidi più urgenti con campanella colorata</div></div>
+      <div class="man-step"><div class="man-num">5</div><div><strong>Ultimi 5 interventi</strong> — registro rapido degli ultimi interventi registrati</div></div>
+      <div class="man-note">🔴 = scade entro 1 mese &nbsp;|&nbsp; 🟡 = entro 12 mesi &nbsp;|&nbsp; 🟢 = ok &nbsp;|&nbsp; ⚪ = nessuna data impostata</div>
+    </div>
+    <div class="man-sec">
+      <div class="man-h2">👥 Clienti — gestione anagrafica</div>
+      <div class="man-step"><div class="man-num">1</div><div><strong>+ Nuovo cliente</strong> — apre il modulo di inserimento con tutti i dati anagrafici</div></div>
+      <div class="man-step"><div class="man-num">2</div><div><strong>Import da Excel</strong> — importa clienti e presidi da un file Excel in un solo clic</div></div>
+      <div class="man-step"><div class="man-num">3</div><div><strong>N. presidi →</strong> — cliccando il numero si va direttamente ai presidi di quel cliente</div></div>
+      <div class="man-step"><div class="man-num">4</div><div><strong>📋 Storico</strong> — apre lo storico completo di tutti gli interventi del cliente</div></div>
+      <div class="man-step"><div class="man-num">5</div><div><strong>📱 QR</strong> — genera e scarica il QR Code del registro cliente</div></div>
+      <div class="man-step"><div class="man-num">6</div><div><strong>✏️ Modifica</strong> — modifica i dati anagrafici del cliente</div></div>
+      <div class="man-step"><div class="man-num">7</div><div><strong>🗑️</strong> — elimina il cliente e tutti i suoi presidi (richiede doppia conferma)</div></div>
+    </div>
+    <div class="man-sec">
+      <div class="man-h2">🧯 Presidi — archivio completo</div>
+      <div class="man-step"><div class="man-num">1</div><div><strong>Filtri per tipo</strong> — clicca il riquadro colorato per vedere solo quel tipo</div></div>
+      <div class="man-step"><div class="man-num">2</div><div><strong>Cerca</strong> — cerca per codice presidio, cliente o matricola in tempo reale</div></div>
+      <div class="man-step"><div class="man-num">3</div><div><strong>+ Nuovo presidio</strong> — inserimento manuale</div></div>
+      <div class="man-note">📌 Norme UNI 9994-1:2024 applicate automaticamente: Revisione polvere/CO2 ogni <strong>5 anni</strong> | Collaudo ogni <strong>10 anni</strong> | Fine vita <strong>18 anni</strong></div>
+    </div>
+    <div class="man-sec">
+      <div class="man-h2">📒 Registro interventi — manutenzione semestrale</div>
+      <div class="man-step"><div class="man-num">1</div><div>Seleziona il <strong>cliente</strong> dal menu a tendina</div></div>
+      <div class="man-step"><div class="man-num">2</div><div>Imposta la <strong>data intervento</strong> e il <strong>tipo operazione</strong></div></div>
+      <div class="man-step"><div class="man-num">3</div><div>Per ogni presidio: spunta ✅, controlla matricola, ubicazione, prossima scadenza, esito, note</div></div>
+      <div class="man-step"><div class="man-num">4</div><div>Clicca <strong>📄 Word — da lasciare sul posto</strong> — il sistema salva e genera il verbale</div></div>
+      <div class="man-tip">💡 Se premi "Stampa verbale" due volte nella stessa giornata per lo stesso cliente, il sistema aggiorna i dati esistenti senza creare duplicati.</div>
+    </div>
+    <div class="man-sec">
+      <div class="man-h2">📱 QR Code — etichette digitali per i presidi</div>
+      <div class="man-step"><div class="man-num">1</div><div>Seleziona il <strong>cliente</strong> per generare il QR del registro cliente completo</div></div>
+      <div class="man-step"><div class="man-num">2</div><div>Scrivi il <strong>codice presidio</strong> per il QR del singolo presidio</div></div>
+      <div class="man-step"><div class="man-num">3</div><div>Clicca <strong>⬇️ Scarica PNG</strong> — salva il QR ad alta risoluzione pronto per la stampa</div></div>
+      <div class="man-tip">💡 Il QR si aggiorna automaticamente ogni volta che salvi un nuovo intervento.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LA MIA DITTA ═══ -->
+<div id="ditta" class="sec">
+  <div class="alert-dash blu"><div class="alert-icon">⚙️</div><div class="alert-body"><div class="alert-title">Dati della tua ditta — modifica e personalizza il software</div><div class="alert-sub">Cambia ragione sociale, nome software, tecnici manutentori. Tutto salvato su Firestore.</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="card">
+      <div class="ch"><span class="ct">🏢 Dati aziendali</span><button class="btn pr sm" onclick="salvaDitta()">💾 Salva tutto</button></div>
+      <div class="sw">
+        <div class="sh" style="background:#1A4F8A">🏢 ANAGRAFICA DITTA</div>
+        <div class="sr"><div class="sl">Ragione sociale</div><div class="sv"><input id="d-rs" type="text"></div></div>
+        <div class="sr"><div class="sl">Nome software (logo)</div><div class="sv"><input id="d-sw" type="text"></div></div>
+        <div class="sr"><div class="sl">Indirizzo</div><div class="sv"><input id="d-ind" type="text"></div></div>
+        <div class="sr"><div class="sl">CAP — Città</div><div class="sv"><input id="d-cit" type="text"></div></div>
+        <div class="sr"><div class="sl">Telefono fisso</div><div class="sv"><input id="d-tel" type="text"></div></div>
+        <div class="sr"><div class="sl">Cellulare</div><div class="sv"><input id="d-cell" type="text"></div></div>
+        <div class="sr"><div class="sl">Email</div><div class="sv"><input id="d-email" type="email"></div></div>
+        <div class="sr"><div class="sl">Sito web</div><div class="sv"><input id="d-web" type="text"></div></div>
+        <div class="sr"><div class="sl">P. IVA / C.F.</div><div class="sv"><input id="d-piva" type="text"></div></div>
+        <div class="sr"><div class="sl">N. iscrizione CCIAA</div><div class="sv"><input id="d-cciaa" type="text"></div></div>
+        <div class="sr"><div class="sl">Abit. D.M. 37/08</div><div class="sv"><input id="d-dm37" type="text"></div></div>
+        <div class="sr"><div class="sl">Certificazione qualita</div><div class="sv"><input id="d-cert" type="text"></div></div>
+        <div class="sr" style="align-items:flex-start">
+          <div class="sl" style="padding-top:6px">Timbro / Firma tecnico</div>
+          <div class="sv" style="display:flex;flex-direction:column;gap:6px">
+            <div id="timbro-preview" style="border:1px dashed #ccc;border-radius:6px;padding:6px;text-align:center;background:#fafafa;min-height:60px;display:flex;align-items:center;justify-content:center">
+              <img id="timbro-img-prev" src="" style="display:none;max-width:180px;max-height:80px;object-fit:contain">
+              <span id="timbro-placeholder" style="font-size:11px;color:#aaa">Nessun timbro caricato</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <label class="btn sm" style="cursor:pointer;margin:0">📁 Carica immagine<input type="file" id="timbro-upload" accept="image/*" style="display:none" onchange="caricaTimbro(this)"></label>
+              <button class="btn sm" onclick="rimuoviTimbro()" style="color:#C0392B;border-color:#C0392B">🗑 Rimuovi</button>
+            </div>
+            <span style="font-size:10px;color:#888">PNG/JPG con sfondo bianco consigliato</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">👷 Tecnici manutentori</span></div>
+      <div id="lista-tecnici" style="margin-bottom:12px"></div>
+      <div class="sw">
+        <div class="sh" style="background:#1E7E34">👷 AGGIUNGI TECNICO</div>
+        <div class="sr"><div class="sl">Nome e cognome</div><div class="sv"><input id="t-nome" type="text" placeholder="Es. Mario Rossi"></div></div>
+        <div class="sr"><div class="sl">Qualifica / Ruolo</div><div class="sv"><input id="t-qual" type="text" placeholder="Es. Tecnico manutentore abilitato"></div></div>
+        <div class="sr"><div class="sl">N. abilitazione</div><div class="sv"><input id="t-ab" type="text" placeholder="Es. 12345/BA"></div></div>
+        <div class="sr"><div class="sl">Telefono</div><div class="sv"><input id="t-tel" type="tel" placeholder="333 0000000"></div></div>
+        <div class="sr"><div class="sl">Email</div><div class="sv"><input id="t-email" type="email" placeholder="tecnico@email.it"></div></div>
+      </div>
+      <button class="btn grn" style="margin-top:10px;width:100%" onclick="aggiungiTecnico()">+ Salva tecnico</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ch"><span class="ct">📄 Anteprima intestazione documenti</span></div>
+    <div id="preview-intestazione" style="border:2px solid var(--border);border-radius:10px;padding:16px;background:#fafafa"></div>
+  </div>
+</div>
+
+<!-- ═══ TARGHETTE DYMO ═══ -->
+<div id="targhette" class="sec">
+<div class="targ-wrap">
+  <div class="alert-dash" style="background:#fff3cd;border-color:#ffc107;color:#856404;margin-bottom:14px">
+    <div class="alert-icon">🏷</div>
+    <div class="alert-body">
+      <div class="alert-title">Targhette estintori — DYMO LabelWriter 4XL (10,43 × 15,94 cm)</div>
+      <div class="alert-sub">I quadratini □ accanto a mesi, anni, operazioni e interventi si compilano a pennarello dopo la stampa.</div>
+    </div>
+  </div>
+
+  <div class="targ-form-card">
+    <div class="targ-form-title">Dati estintore</div>
+    <div class="targ-fg">
+      <div class="targ-fgg"><label>Cliente / Condominio</label><input type="text" id="tg-cliente" placeholder="es. CONDOMINIO &quot;VIA CARRARA, 70&quot;" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Città</label><input type="text" id="tg-citta" placeholder="es. BITONTO(BA)" oninput="tgAggiorna()"></div>
+    </div>
+    <div class="targ-fg3">
+      <div class="targ-fgg"><label>Matricola</label><input type="text" id="tg-matricola" placeholder="es. 04887" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Anno costruzione</label><input type="number" id="tg-annocostr" placeholder="es. 2022" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Postazione</label><input type="text" id="tg-postazione" placeholder="es. BOX" oninput="tgAggiorna()"></div>
+    </div>
+    <div class="targ-fg3">
+      <div class="targ-fgg"><label>Carica (kg)</label><input type="text" id="tg-carica" placeholder="es. 6" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Peso lordo (kg)</label><input type="text" id="tg-pesolordo" placeholder="es. 9,5" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>N° Censimento registro</label><input type="number" id="tg-nop" placeholder="es. 1" min="1" oninput="tgAggiorna()"></div>
+    </div>
+    <div class="targ-fg3">
+      <div class="targ-fgg"><label>Anno riga 1 (es. 2026)</label><input type="number" id="tg-anno1" placeholder="es. 2026" min="2020" max="2099" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Anno riga 2 (es. 2027)</label><input type="number" id="tg-anno2" placeholder="es. 2027" min="2020" max="2099" oninput="tgAggiorna()"></div>
+      <div class="targ-fgg"><label>Anno riga 3 (es. 2028)</label><input type="number" id="tg-anno3" placeholder="es. 2028" min="2020" max="2099" oninput="tgAggiorna()"></div>
+    </div>
+    <div>
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px">Tipo estintore</div>
+      <div class="targ-tipo-row">
+        <label class="targ-tipo-opt sel" id="tg-lbl-polvere"><input type="radio" name="tg-tipo" value="POLVERE" checked onchange="tgTipo()"><span class="targ-tipo-box" id="tg-cb-polvere"></span>POLVERE</label>
+        <label class="targ-tipo-opt" id="tg-lbl-co2"><input type="radio" name="tg-tipo" value="CO2" onchange="tgTipo()"><span class="targ-tipo-box" id="tg-cb-co2"></span>CO2</label>
+        <label class="targ-tipo-opt" id="tg-lbl-schiuma"><input type="radio" name="tg-tipo" value="SCHIUMA" onchange="tgTipo()"><span class="targ-tipo-box" id="tg-cb-schiuma"></span>SCHIUMA</label>
+        <label class="targ-tipo-opt" id="tg-lbl-idrico"><input type="radio" name="tg-tipo" value="IDRICO" onchange="tgTipo()"><span class="targ-tipo-box" id="tg-cb-idrico"></span>IDRICO</label>
+        <label class="targ-tipo-opt" id="tg-lbl-carrellato"><input type="radio" name="tg-tipo" value="CARRELLATO" onchange="tgTipo()"><span class="targ-tipo-box" id="tg-cb-carrellato"></span>CARRELLATO</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Testi targhetta -->
+  <div class="targ-form-card" style="margin-top:10px">
+    <div class="targ-form-title">Testi targhetta — Operazioni</div>
+    <div class="targ-fg3">
+      <div class="targ-fgg">
+        <label>Op. SORVEGLIANZA</label>
+        <input type="text" id="tg-op1-nome" value="SORVEGLIANZA" oninput="tgAggiorna()">
+        <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-op1-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-op1-nome-size">6.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-op1-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-op1-nome-bold" onclick="fcChange('tg-pr-op1-nome','bold')">B</button></div>
+      </div>
+      <div class="targ-fgg">
+        <label>CONTROLLO (codice)</label>
+        <input type="text" id="tg-op2-cod" value="4.5" oninput="tgAggiorna()">
+        <label style="margin-top:6px">CONTROLLO (nome)</label>
+        <input type="text" id="tg-op2-nome" value="CONTROLLO" oninput="tgAggiorna()">
+        <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-op2-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-op2-nome-size">6.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-op2-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-op2-nome-bold" onclick="fcChange('tg-pr-op2-nome','bold')">B</button></div>
+      </div>
+      <div class="targ-fgg">
+        <label>MAN.STRAORD. (codice)</label>
+        <input type="text" id="tg-op3-cod" value="4.8" oninput="tgAggiorna()">
+        <label style="margin-top:6px">MAN.STRAORD. (nome)</label>
+        <input type="text" id="tg-op3-nome" value="MAN. STRAORD." oninput="tgAggiorna()">
+        <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-op3-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-op3-nome-size">6.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-op3-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-op3-nome-bold" onclick="fcChange('tg-pr-op3-nome','bold')">B</button></div>
+      </div>
+    </div>
+    <div class="targ-fg3">
+      <div class="targ-fgg">
+        <label>REVISIONE (codice)</label>
+        <input type="text" id="tg-op4-cod" value="4.6" oninput="tgAggiorna()">
+        <label style="margin-top:6px">REVISIONE (nome)</label>
+        <input type="text" id="tg-op4-nome" value="REVISIONE" oninput="tgAggiorna()">
+        <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-op4-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-op4-nome-size">6.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-op4-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-op4-nome-bold" onclick="fcChange('tg-pr-op4-nome','bold')">B</button></div>
+      </div>
+      <div class="targ-fgg">
+        <label>COLLAUDO (codice)</label>
+        <input type="text" id="tg-op5-cod" value="4.7" oninput="tgAggiorna()">
+        <label style="margin-top:6px">COLLAUDO (nome)</label>
+        <input type="text" id="tg-op5-nome" value="COLLAUDO" oninput="tgAggiorna()">
+        <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-op5-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-op5-nome-size">6.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-op5-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-op5-nome-bold" onclick="fcChange('tg-pr-op5-nome','bold')">B</button></div>
+      </div>
+      <div></div>
+    </div>
+  </div>
+
+  <div class="targ-form-card" style="margin-top:10px">
+    <div class="targ-form-title">🖼️ Icone e QR Code nella targhetta</div>
+    <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #eee">
+      <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px">QR Code (slot sinistro)</div>
+      <div class="targ-fg">
+        <div class="targ-fgg">
+          <label>Testo / URL da codificare</label>
+          <input type="text" id="tg-qr-testo" placeholder="es. https://tuosito.it o matricola 04887">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:18px">
+          <button class="btn" onclick="tgGeneraQR()">🔲 Genera QR</button>
+          <button class="btn" style="background:#eee;color:#333" onclick="tgRimuoviSlot('qr')">✕ Rimuovi</button>
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #eee">
+      <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px">Icona centrale (slot 2)</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn" onclick="document.getElementById('tg-file-img1').click()">📁 Carica immagine</button>
+        <button class="btn" style="background:#eee;color:#333" onclick="tgRimuoviSlot('img1')">✕ Rimuovi</button>
+        <span style="font-size:11px;color:#888">PNG, JPG, SVG — max 44×44px visualizzati</span>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px">Icona destra (slot 3)</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn" onclick="document.getElementById('tg-file-img2').click()">📁 Carica immagine</button>
+        <button class="btn" style="background:#eee;color:#333" onclick="tgRimuoviSlot('img2')">✕ Rimuovi</button>
+        <span style="font-size:11px;color:#888">PNG, JPG, SVG — max 44×44px visualizzati</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="targ-fgg" style="margin-bottom:12px">
+    <label>Testo "Si dichiara..."</label>
+    <textarea id="tg-dich-testo" rows="4" oninput="tgAggiorna()" style="width:100%;font-size:12px;padding:4px;border:1px solid #ccc;border-radius:4px;resize:vertical">Si dichiara che questa attrezzatura di protezione antincendio è collaudata e revisionata secondo le norme vigenti e deve essere controllata ogni 6 mesi.
+La validità del presente cartellino cessa in caso di manomissione o manutenzione effettuata da personale non autorizzato dalla ditta manutentrice.</textarea>
+    <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-dich','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-dich-size">7px</span><button class="fc-btn" onclick="fcChange('tg-pr-dich','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn" id="fc-tg-pr-dich-bold" onclick="fcChange('tg-pr-dich','bold')">B</button></div>
+  </div>
+  <div class="targ-fgg" style="margin-bottom:12px">
+    <label>Testo sezione ADR</label>
+    <textarea id="tg-adr-testo" rows="2" oninput="tgAggiorna()" style="width:100%;font-size:12px;padding:4px;border:1px solid #ccc;border-radius:4px;resize:vertical">PER ESTINTORI DESTINATI A MEZZI DI TRASPORTO ADR: INDICARE LA DATA DEL PROSSIMO CONTROLLO</textarea>
+    <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-adr-txt','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-adr-txt-size">5px</span><button class="fc-btn" onclick="fcChange('tg-pr-adr-txt','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-adr-txt-bold" onclick="fcChange('tg-pr-adr-txt','bold')">B</button></div>
+  </div>
+  <div class="targ-fgg" style="margin-bottom:12px">
+    <label>Testo barra "CERTIFICATO DI GARANZIA..."</label>
+    <input type="text" id="tg-garanzia-testo" value="CERTIFICATO DI GARANZIA VALIDO 6 MESI DALLA DATA INTERVENTO" oninput="tgAggiorna()" style="width:100%">
+    <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-garanzia','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-garanzia-size">8px</span><button class="fc-btn" onclick="fcChange('tg-pr-garanzia','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-garanzia-bold" onclick="fcChange('tg-pr-garanzia','bold')">B</button></div>
+  </div>
+  <div class="targ-fgg">
+    <label>Cliente / Condominio (targhetta)</label>
+    <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-nome','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-nome-size">9.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-nome','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-nome-bold" onclick="fcChange('tg-pr-nome','bold')">B</button></div>
+  </div>
+  <div class="targ-fgg" style="margin-top:8px">
+    <label>Città (targhetta)</label>
+    <div class="fc-row"><span class="fc-label">Carattere:</span><button class="fc-btn" onclick="fcChange('tg-pr-citta','size',-0.5)">−</button><span class="fc-val" id="fc-tg-pr-citta-size">9.5px</span><button class="fc-btn" onclick="fcChange('tg-pr-citta','size',+0.5)">+</button>&nbsp;<button class="fc-bold-btn active" id="fc-tg-pr-citta-bold" onclick="fcChange('tg-pr-citta','bold')">B</button></div>
+  </div>
+
+  <div style="margin-bottom:8px;font-weight:700;font-size:13px;color:var(--text2);margin-top:16px">Anteprima targhetta:</div>
+
+  <!-- TARGHETTA PREVIEW 394×602px -->
+  <div id="tg-label">
+    <div class="tg-hdr">
+      <!-- SX: mesi -->
+      <div class="tg-col-sx">
+        <div class="tg-ih"><div class="tg-ih-n">1°</div><div class="tg-ih-t">INTERVENTO</div><div class="tg-ih-n">2°</div></div>
+        <div class="tg-ml">
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">GENNAIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">FEBBRAIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">MARZO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">APRILE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">MAGGIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">GIUGNO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">LUGLIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">AGOSTO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">SETTEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">OTTOBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">NOVEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">DICEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+        </div>
+      </div>
+      <!-- CENTRO: azienda — valori letti da _ditta dopo login -->
+      <div class="tg-az">
+        <div class="tg-az-n" id="tg-az-nome">3E Antincendio</div>
+        <div class="tg-az-s" id="tg-az-sub">di Brattoli Pasquale</div>
+        <div class="tg-az-c" id="tg-az-cont"></div>
+        <div class="tg-az-w" id="tg-az-web"></div>
+        <div class="tg-az-l" id="tg-icone-area">
+          <div id="tg-slot-qr" style="width:44px;height:44px;border:none;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;cursor:pointer" onclick="tgClickSlot('qr')" title="Clicca per impostare QR">
+            <canvas id="tg-canvas-qr" width="44" height="44" style="display:none"></canvas>
+            <span id="tg-slot-qr-placeholder" style="font-size:7px;color:#ddd;line-height:1.2">QR</span>
+          </div>
+          <div id="tg-slot-img1" style="width:36px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;cursor:pointer;border:none" onclick="tgClickSlot('img1')" title="Clicca per caricare icona">
+            <img id="tg-slot-img1-img" src="" style="display:none;max-width:36px;max-height:44px;object-fit:contain">
+            <span id="tg-slot-img1-ph" style="font-size:6px;color:#ddd;line-height:1.2;display:none">icona<br>1</span>
+          </div>
+          <div id="tg-slot-img2" style="width:44px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;cursor:pointer;border:none" onclick="tgClickSlot('img2')" title="Clicca per caricare icona">
+            <img id="tg-slot-img2-img" src="" style="display:none;max-width:44px;max-height:44px;object-fit:contain">
+            <span id="tg-slot-img2-ph" style="font-size:6px;color:#ddd;line-height:1.2;display:none">icona<br>2</span>
+          </div>
+          <input type="file" id="tg-file-img1" accept="image/*" style="display:none" onchange="tgLoadImg('img1',this)">
+          <input type="file" id="tg-file-img2" accept="image/*" style="display:none" onchange="tgLoadImg('img2',this)">
+        </div>
+      </div>
+      <!-- DX: mesi -->
+      <div class="tg-col-dx">
+        <div class="tg-ih"><div class="tg-ih-n">3°</div><div class="tg-ih-t">INTERVENTO</div><div class="tg-ih-n">4°</div></div>
+        <div class="tg-ml">
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">GENNAIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">FEBBRAIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">MARZO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">APRILE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">MAGGIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">GIUGNO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">LUGLIO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">AGOSTO</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">SETTEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">OTTOBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">NOVEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+          <div class="tg-mr"><div class="tg-mcb l"><div class="tg-sq9"></div></div><div class="tg-mn">DICEMBRE</div><div class="tg-mcb r"><div class="tg-sq9"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tg-t1">CARTELLINO DI MANUTENZIONE<br>NORMA &nbsp; UNI 9994 -1/24 - D.M. 01/09/2021</div>
+
+    <div class="tg-anni" style="display:grid;grid-template-columns:100px 190px 100px;flex:0 0 60px;border-bottom:2px solid #000;overflow:hidden">
+      <div style="display:flex;flex-direction:column;border-right:2px solid #000">
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%;border-bottom:1px solid #000"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a1">2026</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%;border-bottom:1px solid #000"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a2">2027</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a3">2028</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+      </div>
+      <div style="background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 4px">
+        <div id="tg-pr-nome" style="text-align:center;font-weight:bold;font-size:9.5px;line-height:1.3;overflow:hidden;width:100%;word-break:break-word"></div>
+        <div id="tg-pr-citta" style="text-align:center;font-weight:bold;font-size:9.5px;line-height:1.3;overflow:hidden;width:100%"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;border-left:2px solid #000">
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%;border-bottom:1px solid #000"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a1b">2026</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%;border-bottom:1px solid #000"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a2b">2027</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+        <div style="display:grid;grid-template-columns:18px 1fr 18px;height:33.333%"><div class="tg-ycb"><div class="tg-sq10"></div></div><div class="tg-yr-val" id="tg-pr-a3b">2028</div><div class="tg-ycb"><div class="tg-sq10"></div></div></div>
+      </div>
+    </div>
+
+    <div class="tg-cens">CENSITO SUL REGISTRO &nbsp;&nbsp; AL N° <span id="tg-pr-nop"></span></div>
+
+    <table class="tg-est">
+      <colgroup><col style="width:80px"><col style="width:75px"><col style="width:22px"><col style="width:103px"></colgroup>
+      <tbody>
+        <tr>
+          <td rowspan="2" class="tg-est-h" id="tg-pr-tipoh">ESTINTORE<br>A POLVERE</td>
+          <td style="font-size:6px;font-weight:bold;padding:1px 3px">MATRICOLA</td>
+          <td colspan="2" style="font-size:6px;font-weight:bold;padding:1px 3px;border-left:1px solid #000">ANNO COSTRUZ.</td>
+        </tr>
+        <tr>
+          <td style="font-size:9px;font-weight:bold;padding:2px 3px" id="tg-pr-matr"></td>
+          <td colspan="2" style="font-size:9px;font-weight:bold;padding:2px 3px;border-left:1px solid #000" id="tg-pr-anno"></td>
+        </tr>
+        <tr>
+          <td style="font-size:6px;font-weight:bold;padding:1px 3px">CARICA (Kg)</td>
+          <td style="font-size:6px;font-weight:bold;padding:1px 3px;border-left:1px solid #000">PESO LORDO</td>
+          <td colspan="2" style="font-size:6px;font-weight:bold;padding:1px 3px;border-left:1px solid #000">POSTAZIONE</td>
+        </tr>
+        <tr>
+          <td style="font-size:9px;font-weight:bold;padding:2px 3px" id="tg-pr-carica"></td>
+          <td style="font-size:9px;font-weight:bold;padding:2px 3px;border-left:1px solid #000" id="tg-pr-peso"></td>
+          <td colspan="2" style="font-size:9px;font-weight:bold;padding:2px 3px;border-left:1px solid #000" id="tg-pr-post"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="tg-int">
+      <div class="tg-ir">
+        <div class="tg-ir-cb"><div class="tg-sq9"></div></div>
+        <div class="tg-ir-l" id="tg-pr-op1-nome" style="font-size:6.5px;font-weight:bold">SORVEGLIANZA</div>
+        <div class="tg-ir-d" style="font-size:6.5px;font-weight:bold">OGNI 6 MESI</div>
+      </div>
+      <div class="tg-ir">
+        <div class="tg-ir-cb"><div class="tg-sq9"></div></div>
+        <div class="tg-ir-l" id="tg-pr-op2-nome" style="font-size:6.5px;font-weight:bold">att. <span id="tg-pr-op2-cod">4.5</span> — CONTROLLO</div>
+        <div class="tg-ir-d" style="font-size:6.5px;font-weight:bold">OGNI 6 MESI</div>
+      </div>
+      <div class="tg-ir">
+        <div class="tg-ir-cb"><div class="tg-sq9"></div></div>
+        <div class="tg-ir-l" id="tg-pr-op4-nome" style="font-size:6.5px;font-weight:bold">att. <span id="tg-pr-op4-cod">4.6</span> — REVISIONE</div>
+        <div class="tg-ir-d" style="font-size:6.5px;font-weight:bold">OGNI 5 ANNI</div>
+      </div>
+      <div class="tg-ir">
+        <div class="tg-ir-cb"><div class="tg-sq9"></div></div>
+        <div class="tg-ir-l" id="tg-pr-op5-nome" style="font-size:6.5px;font-weight:bold">att. <span id="tg-pr-op5-cod">4.7</span> — COLLAUDO</div>
+        <div class="tg-ir-d" style="font-size:6.5px;font-weight:bold">OGNI 10 ANNI</div>
+      </div>
+      <div class="tg-ir" style="border-bottom:none">
+        <div class="tg-ir-cb"><div class="tg-sq9"></div></div>
+        <div class="tg-ir-l" id="tg-pr-op3-nome" style="font-size:6.5px;font-weight:bold">att. <span id="tg-pr-op3-cod">4.8</span> — MAN. STRAORD.</div>
+        <div class="tg-ir-d" style="font-size:6.5px;font-weight:bold">SE NECESSARIO</div>
+      </div>
+    </div>
+
+    <div id="tg-pr-dich" style="font-size:7px;padding:3px 4px;border-top:1px solid #000;line-height:1.5;flex:0 0 auto;background:#fff"></div>
+    <div id="tg-pr-garanzia" style="font-size:8px;font-weight:bold;text-align:center;padding:3px;border-top:2px solid #000;background:#000;color:#fff;flex:0 0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;border-top:2px solid #000;flex:0 0 auto">
+      <div style="display:grid;grid-template-columns:16px 1fr 1fr;border-right:1px solid #000">
+        <div style="display:flex;align-items:center;justify-content:center;border-right:1px solid #000"><div class="tg-sq9"></div></div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;border-right:1px solid #000;display:flex;align-items:center">1° INT. ___________</div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;display:flex;align-items:center">DATA ___________</div>
+      </div>
+      <div style="display:grid;grid-template-columns:16px 1fr 1fr">
+        <div style="display:flex;align-items:center;justify-content:center;border-right:1px solid #000"><div class="tg-sq9"></div></div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;border-right:1px solid #000;display:flex;align-items:center">2° INT. ___________</div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;display:flex;align-items:center">DATA ___________</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid #000;flex:0 0 auto">
+      <div style="display:grid;grid-template-columns:1fr 1fr;border-right:1px solid #000">
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;display:flex;align-items:center;gap:3px;border-right:1px solid #000"><span style="width:9px;height:9px;border:1.5px solid #000;background:#fff;display:inline-block;flex-shrink:0"></span>&nbsp;NUOVO</div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border:1.5px solid #000;background:#fff;display:inline-block;flex-shrink:0"></span>&nbsp;FUORI SERVIZIO</div>
+      </div>
+      <div style="display:grid;grid-template-columns:16px 1fr 1fr">
+        <div style="display:flex;align-items:center;justify-content:center;border-right:1px solid #000"><div class="tg-sq9"></div></div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;border-right:1px solid #000;display:flex;align-items:center">4° INT. ___________</div>
+        <div style="font-size:6.5px;font-weight:bold;padding:2px 3px;display:flex;align-items:center">DATA ___________</div>
+      </div>
+    </div>
+
+    <div class="tg-adr">
+      <div class="tg-adr-l">A.D.R.</div>
+      <div class="tg-adr-r">
+        <div class="tg-adr-txt" id="tg-pr-adr-txt">PER ESTINTORI DESTINATI A MEZZI DI TRASPORTO ADR: INDICARE LA DATA DEL PROSSIMO CONTROLLO</div>
+        <div class="tg-adr-rows">
+          <div class="tg-adr-cell"><div class="tg-adr-space"></div><div class="tg-adr-bottom"><div class="tg-adr-mm">mm</div><div class="tg-adr-aa">aa</div></div></div>
+          <div class="tg-adr-cell"><div class="tg-adr-space"></div><div class="tg-adr-bottom"><div class="tg-adr-mm">mm</div><div class="tg-adr-aa">aa</div></div></div>
+          <div class="tg-adr-cell"><div class="tg-adr-space"></div><div class="tg-adr-bottom"><div class="tg-adr-mm">mm</div><div class="tg-adr-aa">aa</div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tg-cr">3E di Brattoli Pasquale</div>
+  </div><!-- fine tg-label -->
+
+  <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn" onclick="tgAggiorna()">↻ Aggiorna anteprima</button>
+    <button class="btn" style="background:#1a6b3c;color:#fff" onclick="tgSalva();notifica('💾 Targhetta salvata!')">💾 Salva impostazioni</button>
+    <button class="targ-btn-print" onclick="tgStampa()">🖨️ Stampa targhetta DYMO</button>
+    <div style="font-size:11px;color:#c00;font-weight:bold;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:6px 10px;max-width:340px">
+      ⚠️ Prima di stampare: nelle impostazioni di stampa del browser spunta <strong>"Stampa sfondi"</strong> per mantenere le barre nere.
+    </div>
+  </div>
+</div><!-- fine targ-wrap -->
+</div><!-- fine sezione targhette -->
+
+</div><!-- /content -->
+
+<!-- ════════════════════════════════════════════════
+     MODALI
+     ════════════════════════════════════════════════ -->
+
+<!-- MODALE STORICO CLIENTE -->
+<div class="mo" id="mStoricoCli">
+  <div class="mb" style="max-width:1300px;width:96%;background:#fff;border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.3);margin:auto;resize:horizontal;overflow:auto;min-width:600px">
+    <div class="mh" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:2px solid #eee;font-size:16px;font-weight:800">
+      <span id="mStoricoCli-titolo">📋 Storico interventi</span>
+      <button class="mc" onclick="closeM('mStoricoCli')" style="background:#f5f5f5;border:none;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
+    </div>
+    <div class="mbd" style="padding:20px;max-height:80vh;overflow-y:auto">
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="storico-cli-search" placeholder="Cerca presidio, tipo, note..." oninput="renderStoricoCliente()" style="flex:1;min-width:160px;padding:7px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px">
+        <select id="storico-cli-esito" onchange="renderStoricoCliente()" style="padding:7px 10px;font-size:12px;border:1.5px solid var(--border);border-radius:8px">
+          <option value="">Tutti gli esiti</option>
+          <option value="ok">✅ Conforme</option>
+          <option value="exp">⚠️ Anomalia</option>
+          <option value="nc">❌ Non conforme</option>
+        </select>
+        <button class="btn sm blu" onclick="esportaWord('registro', window._storicoCliId)">⬇️ Esporta Word</button>
+        <button class="btn sm" style="background:#C0392B;color:#fff;border-color:#C0392B" onclick="esportaStoricoClientePDF()">📑 PDF</button>
+      </div>
+      <!-- Popolato da renderStoricoCliente() -->
+      <div id="storico-cli-contenuto" style="max-height:65vh;overflow-y:auto"></div>
+      <div id="storico-cli-empty" style="display:none;text-align:center;color:var(--text3);padding:30px;font-size:14px">Nessun intervento registrato per questo cliente</div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE NUOVO/MODIFICA CLIENTE -->
+<div class="mo" id="mCli">
+  <div class="md">
+    <div class="md-t" id="mCli-titolo">✏️ Modifica cliente</div>
+    <input type="hidden" id="mCli-id">
+    <div class="fg">
+      <div class="fgg"><label>Ragione sociale *</label><input id="mCli-rs" type="text"></div>
+      <div class="fgg"><label>Codice cliente</label><input id="mCli-codice" type="text" placeholder="CLI-009"></div>
+      <div class="fgg"><label>P. IVA / C.F.</label><input id="mCli-piva" type="text"></div>
+      <div class="fgg"><label>N. iscrizione CCIAA</label><input id="mCli-cciaa" type="text"></div>
+      <div class="fgg full"><label>Indirizzo sede / impianto *</label><input id="mCli-ind" type="text"></div>
+      <div class="fgg"><label>CAP</label><input id="mCli-cap" type="text" placeholder="es. 70032"></div>
+      <div class="fgg"><label>Città / Comune</label><input id="mCli-paese" type="text" placeholder="es. BITONTO (BA)"></div>
+      <div class="fgg"><label>Referente antincendio</label><input id="mCli-ref" type="text"></div>
+      <div class="fgg"><label>Telefono referente</label><input id="mCli-tel" type="tel"></div>
+      <div class="fgg"><label>Email</label><input id="mCli-email" type="email"></div>
+      <div class="fgg"><label>Telefono alternativo</label><input id="mCli-tel2" type="tel"></div>
+      <div class="fgg"><label>Tipo attività</label>
+        <select id="mCli-tipo">
+          <option value="">— Seleziona —</option>
+          <option>Industria/Artigianato</option><option>Commercio/GDO</option>
+          <option>Alberghiero</option><option>Scolastico/Pubblico</option>
+          <option>Uffici/Terziario</option><option>Sanitario</option>
+          <option>Condominio</option><option>Luoghi di culto</option>
+          <option>Pubblica Amministrazione</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Tipo personalizzato <span style="font-weight:normal;color:var(--text2);font-size:11px">(sovrascrive la voce sopra)</span></label>
+        <input type="text" id="mCli-tipo-custom" placeholder="Es. Museo, Piscina, Camping..." style="width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px">
+      </div>
+      <div class="fgg"><label>N. CPI / SCIA antincendio</label><input id="mCli-cpi" type="text"></div>
+      <div class="fgg"><label>Scadenza CPI</label><input id="mCli-cpi-scad" type="date"></div>
+      <div class="fgg"><label>N. contratto manutenzione</label><input id="mCli-contr" type="text"></div>
+      <div class="fgg"><label>Scadenza contratto</label><input id="mCli-contr-scad" type="date"></div>
+      <div class="fgg full"><label>Note</label><textarea id="mCli-note"></textarea></div>
+    </div>
+    <div class="md-a">
+      <button class="btn" onclick="closeM('mCli')">Annulla</button>
+      <button class="btn pr" onclick="salvaCliente()">💾 Salva cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE NUOVO PRESIDIO -->
+<div class="mo" id="mPres">
+  <div class="md">
+    <div class="md-t">🧯 Nuovo presidio antincendio</div>
+    <div class="fg">
+      <div class="fgg"><label>Cliente *</label>
+        <!-- Popolato da aggiornaSelectClienti() dopo il login -->
+        <select id="mpres-cli">
+          <option value="">— Seleziona cliente —</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Codice presidio *</label><input type="text" id="mpres-cod" placeholder="EST-029"></div>
+      <div class="fgg"><label>Tipo presidio *</label>
+        <select id="tipo-sel">
+          <option>🧯 Estintore portatile/carrellato</option>
+          <option>🚪 Porta/Elemento REI</option>
+          <option>🚿 Idrante a muro UNI 45/70</option>
+          <option>🌀 Naspo DN 25</option>
+          <option>🔌 Manichetta antincendio</option>
+          <option>⚙️ Gruppo di pressurizzazione</option>
+          <option>💧 Rete sprinkler</option>
+          <option>💡 Luce di emergenza</option>
+          <option>🔴 Pulsante di emergenza</option>
+          <option>💨 Rivelatore di fumo</option>
+          <option>🌡️ Rivelatore di calore</option>
+          <option>🖥️ Centrale antincendio</option>
+          <option>🌬️ Evacuatore fumo/calore EFC</option>
+          <option>🔰 Segnaletica di sicurezza</option>
+          <option>📋 Presidio libero/personalizzato</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Ubicazione *</label><input type="text" id="mpres-ubi" placeholder="Piano, zona, locale..."></div>
+      <div class="fgg"><label>Tipo agente / caratteristiche</label><input type="text" id="mpres-agente" placeholder="Es. Polvere ABC, CO2 5kg..."></div>
+      <div class="fgg"><label>Costruttore / Marca</label><input type="text" id="mpres-costr"></div>
+      <div class="fgg">
+        <label>Anno produzione estintore *</label>
+        <input type="number" id="mpres-annop" placeholder="Es. 2018" min="1980" max="2099" oninput="calcolaFineVitaModal()">
+      </div>
+      <div class="fgg">
+        <label>Fine vita (calc. automatico)</label>
+        <input type="number" id="mpres-vita" placeholder="Calcolato automaticamente" style="background:#f8f8f8;color:var(--blue);font-weight:700" readonly>
+        <span style="font-size:10px;color:var(--text3)">Anno produzione + 18 anni (UNI 9994-1:2024)</span>
+      </div>
+      <div class="fgg"><label>Matricola / N. serie</label><input type="text" id="mpres-matr"></div>
+      <div class="fgg"><label>N. omologazione / CE</label><input type="text" id="mpres-omol"></div>
+      <div class="fgg"><label>Anno revisione programmata</label><input type="number" id="mpres-rev" placeholder="Es. 2026" min="2000" max="2099"></div>
+      <div class="fgg"><label>Anno collaudo bombola</label><input type="number" id="mpres-coll" placeholder="Es. 2030" min="2000" max="2099"></div>
+      <div class="fgg"><label>Data ultima verifica</label><input type="date" id="mpres-uv"></div>
+      <div class="fgg"><label>Data prossima scadenza</label><input type="date" id="mpres-scad"></div>
+      <div class="fgg full"><label>Note tecniche</label><textarea id="mpres-note"></textarea></div>
+    </div>
+    <div class="md-a">
+      <button class="btn" onclick="closeM('mPres')">Annulla</button>
+      <button class="btn pr" onclick="salvaPresidio()">💾 Salva presidio</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE SINGOLO INTERVENTO -->
+<div class="mo" id="mInt">
+  <div class="md">
+    <div class="md-t">📝 Registra intervento di manutenzione</div>
+    <div class="fg">
+      <div class="fgg"><label>Cliente *</label>
+        <!-- Popolato da aggiornaSelectClienti() dopo il login -->
+        <select id="mint-cli">
+          <option value="">— Seleziona cliente —</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Codice presidio *</label><input type="text" id="mint-cod" placeholder="Es. EST-001"></div>
+      <div class="fgg"><label>Tipo presidio</label>
+        <select id="mint-tipo">
+          <option>🧯 Estintore</option><option>🚪 Porta REI</option>
+          <option>🚿 Idrante</option><option>🌀 Naspo</option>
+          <option>🔌 Manichetta</option><option>⚙️ Gruppo pressurizzazione</option>
+          <option>💧 Sprinkler</option><option>💡 Luce emergenza</option>
+          <option>🔴 Pulsante emergenza</option><option>💨 Rivelatore fumo</option>
+          <option>🌡️ Rivelatore calore</option><option>🖥️ Centrale antincendio</option>
+          <option>🌬️ Evacuatore EFC</option><option>🔰 Segnaletica</option>
+          <option>📋 Altro</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Data intervento *</label><input type="date" id="mint-data"></div>
+      <div class="fgg"><label>Tipo operazione *</label>
+        <select id="mint-operazione">
+          <option>Sorveglianza att.4.4</option>
+          <option>Controllo periodico att.4.5</option>
+          <option>Revisione programmata att.4.6</option>
+          <option>Collaudo bombola att.4.7</option>
+          <option>Manutenzione straordinaria att.4.8</option>
+          <option>Prova idraulica</option>
+          <option>Test funzionale</option>
+          <option>Test autonomia completo</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Esito *</label>
+        <select id="mint-esito">
+          <option>✅ POSITIVO — Conforme</option>
+          <option>⚠️ ANOMALIA rilevata</option>
+          <option>❌ NON CONFORME</option>
+        </select>
+      </div>
+      <div class="fgg"><label>Tecnico esecutore</label><input type="text" id="mint-tec" placeholder="Nome tecnico"></div>
+      <div class="fgg"><label>N. abilitazione D.M. 37/08</label><input type="text" id="mint-ab"></div>
+      <div class="fgg"><label>Prossima scadenza</label><input type="date" id="mint-scad"></div>
+      <div class="fgg full"><label>Anomalie rilevate / Azioni correttive</label><textarea id="mint-note" placeholder="Descrivere anomalie, misurazioni e azioni correttive adottate..."></textarea></div>
+    </div>
+    <div class="md-a">
+      <button class="btn" onclick="closeM('mInt')">Annulla</button>
+      <button class="btn pr" onclick="salvaM('mInt')">💾 Salva nel registro</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE QR PRESIDIO -->
+<div class="mo" id="mQR">
+  <div class="md" style="max-width:460px;text-align:center">
+    <div class="md-t" id="mQR-t">📱 QR Code storico</div>
+    <img id="qrc-modal" width="280" height="280" style="display:block;margin:10px auto;border:3px dashed var(--border);border-radius:10px;padding:6px" src="" alt="">
+    <div style="font-size:13px;color:var(--text2);margin-bottom:4px" id="mQR-sub"></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:16px">Scansiona con smartphone per lo storico completo</div>
+    <div class="sdiv">Ultimi interventi</div>
+    <div style="text-align:left" id="mQR-interventi"></div>
+    <div class="md-a" style="justify-content:center">
+      <button class="btn grn" onclick="scaricaQR('qrc-modal','presidio-storico')">⬇️ Scarica PNG</button>
+      <button class="btn" onclick="closeM('mQR')">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notifiche -->
+<div id="toast" class="notif"></div>
+
+</body>
+</html>
